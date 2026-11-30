@@ -43,3 +43,29 @@ jobs:
         with:
           name: relatorio-cobertura
           path: coverage/
+
+  windows-build:
+    name: Testes e build do aplicativo Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Configurar Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Executar testes automatizados
+        run: npm test
+
+      - name: Gerar e empacotar aplicativo Tauri
+        run: npm run tauri:build
