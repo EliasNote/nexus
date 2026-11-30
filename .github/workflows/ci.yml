@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   ci:
@@ -21,8 +22,16 @@ jobs:
           node-version: "22"
           cache: "npm"
 
+      - name: Revisar vulnerabilidades nas dependências alteradas
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: low
+
       - name: Instalar dependências
         run: npm ci
+
+      - name: Auditar todas as dependências npm
+        run: npm audit --audit-level=low
 
       - name: Executar testes automatizados com cobertura
         run: npm test -- --coverage
