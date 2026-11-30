@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { generateCustomPassword, type GeneratorConfig } from "@/hooks/usePasswordGenerator";
 
 const baseConfig: GeneratorConfig = {
@@ -22,10 +22,15 @@ describe("generateCustomPassword", () => {
     vi.spyOn(window.crypto, "getRandomValues");
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("deve gerar uma senha com o comprimento padrão quando não informado", () => {
-    const config: GeneratorConfig = { ...baseConfig, length: 8 };
-    const password = generateCustomPassword(config);
-    expect(password.length).toBe(8);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { length: _, ...configWithoutLength } = baseConfig;
+    const password = generateCustomPassword(configWithoutLength as GeneratorConfig);
+    expect(password.length).toBe(4);
   });
 
   it("deve gerar senha com comprimento customizado", () => {
@@ -66,6 +71,7 @@ describe("generateCustomPassword", () => {
       length: 50,
       includeChars: "Ab1!",
     });
+    expect(password.length).toBe(50);
     for (const char of ["A", "b", "1", "!"]) {
       expect(password).toContain(char);
     }
@@ -77,6 +83,20 @@ describe("generateCustomPassword", () => {
       length: 100,
       excludeChars: "a1!",
     });
+    expect(password.length).toBe(100);
+    for (const char of ["a", "1", "!"]) {
+      expect(password).not.toContain(char);
+    }
+  });
+
+  it("deve priorizar excludeChars sobre includeChars quando houver conflito", () => {
+    const password = generateCustomPassword({
+      ...baseConfig,
+      length: 100,
+      includeChars: "a1!",
+      excludeChars: "a1!",
+    });
+    expect(password.length).toBe(100);
     for (const char of ["a", "1", "!"]) {
       expect(password).not.toContain(char);
     }
