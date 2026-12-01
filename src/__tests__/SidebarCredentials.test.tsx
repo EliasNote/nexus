@@ -1,14 +1,8 @@
-import {
-  cleanup,
-  render,
-  screen,
-} from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import SidebarCredentials from "@/pages/Dashboard/components/SidebarCredentials/SidebarCredentials";
 import type { CredentialSummary } from "@/utils/vault";
-
-afterEach(cleanup);
 
 const credentials: CredentialSummary[] = [
   {
