@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Auditar todas as dependências npm
+        run: npm audit --audit-level=low
+
+      - name: Executar testes automatizados com cobertura
+        run: npm test -- --coverage
+
+      - name: Verificar build
+        run: npm run build
+
+      - name: Executar lint (não bloqueante)
+        run: npm run lint
+        continue-on-error: true
+
+      - name: Enviar relatório de cobertura como artefato
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: relatorio-cobertura
+          path: coverage/
+
+  windows-build:
+    name: Testes e build do aplicativo Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Configurar Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Executar testes automatizados
+        run: npm test
+
+      - name: Gerar e empacotar aplicativo Tauri
+        run: npm run tauri:build
