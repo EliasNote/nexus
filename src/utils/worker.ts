@@ -161,6 +161,8 @@ const cryptoService = {
       memory: 65536,
       iterations: 3,
       parallelism: 1,
+      hashLength: 32,
+      outputType: "binary" as const,
     };
 
     const kekBytes = await argon2id({
@@ -169,8 +171,8 @@ const cryptoService = {
       iterations: kdf.iterations,
       memorySize: kdf.memory,
       parallelism: kdf.parallelism,
-      hashLength: 32,
-      outputType: "binary",
+      hashLength: kdf.hashLength,
+      outputType: kdf.outputType,
     });
 
     const KEK = await crypto.subtle.importKey(
@@ -224,11 +226,11 @@ const cryptoService = {
       const kekBytes = await argon2id({
         password,
         salt: saltBytes,
-        iterations: 3,
-        memorySize: 65536,
-        parallelism: 1,
-        hashLength: 32,
-        outputType: "binary",
+        iterations: envelope.kdf.iterations,
+        memorySize: envelope.kdf.memory,
+        parallelism: envelope.kdf.parallelism,
+        hashLength: envelope.kdf.hashLength,
+        outputType: envelope.kdf.outputType,
       });
 
       KEK = await crypto.subtle.importKey(

@@ -97,6 +97,8 @@ export interface KdfConfig {
   memory: number;
   iterations: number;
   parallelism: number;
+  hashLength: number;
+  outputType: "binary";
 }
 
 export interface Vault {
