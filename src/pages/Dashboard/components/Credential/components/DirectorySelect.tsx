@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { ChevronDown, Check, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Directory } from "@/utils/vault";
+import { useTranslation } from "react-i18next";
 
 export const DirectorySelect = ({
   iconTop: Icontop,
@@ -24,6 +25,7 @@ export const DirectorySelect = ({
   autoFocus?: boolean;
   onDoubleClick?: () => void;
 }) => {
+  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -101,7 +103,7 @@ export const DirectorySelect = ({
               ))
             ) : (
               <span className="text-muted text-sm">
-                Nenhum diretório selecionado
+                {t("credentials.selectDirectories")}
               </span>
             )}
           </div>
@@ -127,7 +129,7 @@ export const DirectorySelect = ({
             ))}
             {directories.length === 0 && (
               <div className="p-4 text-muted text-center text-sm">
-                Crie um diretório na barra lateral primeiro.
+                {t("credentials.createDirectoryHint")}
               </div>
             )}
           </div>

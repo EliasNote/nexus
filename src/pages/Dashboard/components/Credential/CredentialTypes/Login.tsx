@@ -13,6 +13,7 @@ import type {
   LoginCredential,
   Credential,
 } from "@/utils/vault";
+import { useTranslation } from "react-i18next";
 
 export const Login = ({
   directories,
@@ -34,6 +35,7 @@ export const Login = ({
   autoFocusId: string | null;
   setAutoFocusId: (id: string | null) => void;
 }) => {
+  const { t } = useTranslation();
   const handleChange = (
     field: keyof LoginCredential,
     value: string | string[],
@@ -48,9 +50,9 @@ export const Login = ({
     <section className="flex flex-1 min-h-full flex-col w-full gap-4 items-center py-10 overflow-y-auto">
       <Input
         disabled={!isEdit}
-        placeholder="Usuário/email"
+        placeholder={t("credentials.usernamePlaceholder")}
         iconTop={User}
-        topName="USUÁRIO"
+        topName={t("credentials.username")}
         isCopyIcon={true}
         value={credential.username!}
         autoFocus={autoFocusId === "username"}
@@ -62,12 +64,12 @@ export const Login = ({
       />
       <Input
         disabled={!isEdit}
-        placeholder="Senha"
+        placeholder={t("credentials.passwordPlaceholder")}
         isPasswordIcon={true}
         isCopyIcon={true}
         isGenerateIcon={true}
         iconTop={Key}
-        topName="SENHA"
+        topName={t("credentials.password")}
         value={credential.password}
         autoFocus={autoFocusId === "password"}
         isEdit={isEdit}
@@ -80,9 +82,9 @@ export const Login = ({
       />
       <Input
         disabled={!isEdit}
-        placeholder="https://exemplo.com.br"
+        placeholder={t("credentials.urlPlaceholder")}
         iconTop={Globe}
-        topName="URL"
+        topName={t("credentials.url")}
         isCopyIcon={true}
         value={credential.url}
         autoFocus={autoFocusId === "url"}
@@ -96,7 +98,7 @@ export const Login = ({
         disabled={!isEdit}
         isEdit={isEdit}
         iconTop={Folder}
-        topName="DIRETÓRIOS"
+        topName={t("credentials.directories")}
         selectedDirectoriesIds={credential.directoriesIds ?? []}
         setSelectedDirectoriesIds={(ids) => handleChange("directoriesIds", ids)}
         directories={directories}
@@ -109,8 +111,8 @@ export const Login = ({
       <TextArea
         disabled={!isEdit}
         iconTop={NotepadText}
-        topName="ANOTAÇÕES"
-        placeholder="anotações"
+        topName={t("credentials.notes")}
+        placeholder={t("credentials.notesPlaceholder")}
         value={credential.notes}
         onChange={(val) => handleChange("notes", val)}
         autoFocus={autoFocusId === "notes"}

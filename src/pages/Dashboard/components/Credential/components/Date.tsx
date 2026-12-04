@@ -1,6 +1,6 @@
-import { MONTH_OPTIONS } from "@/utils/constants";
 import { ChevronDown, Check, type LucideIcon } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 
 export const Date = ({
   iconTop: Icontop,
@@ -17,6 +17,7 @@ export const Date = ({
   onChange?: (val: string) => void;
   onDoubleClick?: () => void;
 }) => {
+  const { t, i18n } = useTranslation();
   const [isMonthOpen, setIsMonthOpen] = useState(false);
   const monthDropdownRef = useRef<HTMLDivElement>(null);
   const monthButtonRef = useRef<HTMLButtonElement>(null);
@@ -65,9 +66,17 @@ export const Date = ({
     onChange?.(`${targetMonth}/${rawVal}`);
   };
 
+  const monthOptions = Array.from({ length: 12 }, (_, index) => {
+    const monthName = new Intl.DateTimeFormat(i18n.resolvedLanguage ?? "pt-BR", {
+      month: "long",
+    }).format(new globalThis.Date(2020, index, 1));
+    const capitalizedMonth = monthName[0].toLocaleUpperCase(i18n.resolvedLanguage) + monthName.slice(1);
+    return `${String(index + 1).padStart(2, "0")} - ${capitalizedMonth}`;
+  });
+
   const getMonthDisplay = () => {
-    if (!monthVal) return "Mês";
-    const matched = MONTH_OPTIONS.find((m) => m.startsWith(monthVal));
+    if (!monthVal) return t("credentials.month");
+    const matched = monthOptions.find((m) => m.startsWith(monthVal));
     return matched || monthVal;
   };
 
@@ -109,7 +118,7 @@ export const Date = ({
 
             {isMonthOpen && (
               <div className="absolute top-[50px] left-0 w-full bg-surface border border-line-strong z-50 shadow-2xl max-h-[200px] overflow-y-auto no-scrollbar">
-                {MONTH_OPTIONS.map((month) => (
+                {monthOptions.map((month) => (
                   <div
                     key={month}
                     onClick={() => handleSelectMonth(month)}
@@ -138,7 +147,7 @@ export const Date = ({
                 pattern="[0-9]*"
                 inputMode="numeric"
                 maxLength={4}
-                placeholder="Ano (YYYY)"
+                placeholder={t("credentials.year")}
                 value={yearVal}
                 onChange={handleYearChange}
               />

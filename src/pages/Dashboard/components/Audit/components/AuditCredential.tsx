@@ -1,4 +1,5 @@
 import type { CredentialSummary } from "@/utils/vault";
+import { useTranslation } from "react-i18next";
 
 export const AuditCredential = ({
   credentialSummary,
@@ -9,6 +10,7 @@ export const AuditCredential = ({
   onChangeCredential: (credentialId: string) => void;
   reusedColorClass?: string;
 }) => {
+  const { t } = useTranslation();
   return (
     <div
       data-reused={Boolean(reusedColorClass)}
@@ -29,7 +31,7 @@ export const AuditCredential = ({
         className="text-primary px-[14px] py-[8px] font-bold border border-line-strong hover:border-line-focus text-[14px] cursor-pointer hover:bg-surface"
         onClick={() => onChangeCredential(credentialSummary.id)}
       >
-        ALTERAR
+        {t("credentials.change")}
       </button>
     </div>
   );

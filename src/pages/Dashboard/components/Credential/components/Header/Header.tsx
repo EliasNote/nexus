@@ -1,5 +1,4 @@
 import {
-  CREDENTIAL_TYPES_LABELS,
   type AuditInfo,
   type Credential,
   type CredentialSummary,
@@ -13,6 +12,7 @@ import { Button } from "./components/Button";
 import { useVaultActions } from "@/hooks/useVaultActions";
 import { useEffect, useRef } from "react";
 import { getCryptoService } from "@/hooks/useCloudStore";
+import { useTranslation } from "react-i18next";
 
 export const Header = ({
   originalCredential,
@@ -46,6 +46,7 @@ export const Header = ({
   autoFocus?: boolean;
   }) => {
   const isWriting = isEdit || isCreate;
+  const { t } = useTranslation();
   const { saveCredential, deleteCredential } = useVaultActions();
   const titleInputRef = useRef<HTMLInputElement>(null);
 
@@ -98,7 +99,7 @@ export const Header = ({
   const onUndo = () => {
     if (
       isEdit &&
-      !window.confirm("Descartar as alterações e voltar?")
+      !window.confirm(t("credentials.discardAndReturn"))
     ) {
       return;
     }
@@ -135,7 +136,7 @@ export const Header = ({
                     prev ? { ...prev, title: e.target.value } : null,
                   )
                 }
-                placeholder="Título da credencial"
+                placeholder={t("credentials.titlePlaceholder")}
               />
             </div>
           ) : (
@@ -146,7 +147,11 @@ export const Header = ({
 
           <div className="flex">
             <span className="flex items-center justify-center px-3 py-1 bg-surface border border-line text-muted text-[14px] font-bold uppercase">
-              {CREDENTIAL_TYPES_LABELS[tempCredential?.type ?? ""]}
+              {tempCredential?.type === "login"
+                ? t("credentials.login")
+                : tempCredential?.type === "card"
+                  ? t("credentials.card")
+                  : t("credentials.note")}
             </span>
 
             <button
@@ -175,7 +180,7 @@ export const Header = ({
             iconsSize={iconsSize}
             className="credential-back-button"
             color="border-line bg-surface text-muted transition-colors hover:border-line-focus hover:bg-surface-raised hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-            label={"VOLTAR"}
+            label={t("credentials.back")}
             icon={Undo2}
             onClick={onUndo}
           />
@@ -197,7 +202,7 @@ export const Header = ({
                 iconsSize={iconsSize}
                 icon={Save}
                 color="border-brand text-brand hover:bg-brand"
-                label={"SALVAR"}
+                label={t("credentials.save")}
                 onClick={() => onSave(false, false)}
                 disabled={isLoadingCredential}
               />
@@ -208,7 +213,7 @@ export const Header = ({
                 iconsSize={iconsSize}
                 icon={X}
                 color="border-line-strong text-secondary hover:bg-surface-active"
-                label={"CANCELAR"}
+                label={t("credentials.cancel")}
                 onClick={handleCancel}
               />
             )}
@@ -219,7 +224,7 @@ export const Header = ({
               iconsSize={iconsSize}
               icon={Pencil}
               color="border-brand text-brand hover:bg-brand"
-              label={"EDITAR"}
+              label={t("credentials.edit")}
               onClick={handleEditClick}
             />
 
@@ -227,9 +232,9 @@ export const Header = ({
               iconsSize={iconsSize}
               icon={Trash2}
               color="border-red-alert text-red-alert hover:bg-red-alert"
-              label={"APAGAR"}
+              label={t("credentials.moveToTrash")}
               onClick={() =>
-                window.confirm("Mover para a lixeira?") && onSave(true, false)
+                window.confirm(t("credentials.moveToTrashConfirm")) && onSave(true, false)
               }
             />
           </>
@@ -239,7 +244,7 @@ export const Header = ({
               iconsSize={iconsSize}
               icon={Undo2}
               color="border-green-500 text-success hover:bg-green-600"
-              label={"RESTAURAR"}
+              label={t("credentials.restore")}
               onClick={() => {
                 setTempCredential({ ...tempCredential, isDeleted: false });
                 onSave(false, true);
@@ -250,9 +255,9 @@ export const Header = ({
               iconsSize={iconsSize}
               icon={Trash2}
               color="border-red-alert text-red-alert hover:bg-red-alert"
-              label={"DELETAR"}
+              label={t("credentials.deletePermanently")}
               onClick={() =>
-                window.confirm("Deletar permanentemente?") && onDelete()
+                window.confirm(t("credentials.deleteConfirm")) && onDelete()
               }
             />
           </>

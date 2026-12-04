@@ -16,8 +16,25 @@ import { GrayButton } from "@/pages/Home/components/GrayButton";
 import { Loading } from "@/components/Loading";
 import { Step } from "./components/Step";
 import { logger } from "@/utils/logger";
+import { useTranslation } from "react-i18next";
+import { LanguageSelect } from "@/components/LanguageSelect";
+import type { TFunction } from "i18next";
+
+function getAutoSaveTitle(
+  milliseconds: number | undefined,
+  t: TFunction,
+) {
+  const value = milliseconds ?? 0;
+  if (value < 60000) {
+    const seconds = value / 1000;
+    return `${seconds} ${t(seconds === 1 ? "settings.second" : "settings.seconds")}`;
+  }
+  const minutes = value / 60000;
+  return `${minutes} ${t(minutes === 1 ? "settings.minute" : "settings.minutes")}`;
+}
 
 export const Config = () => {
+  const { t } = useTranslation();
   const { summaryVault, setSummaryVault, vault, setVault, setIsPendingSync, encryptedVault, setEncryptedVault } = useCloudStore.getState();
   const { remove, disconnect } = useStorageSync();
   const [isOpen, setIsOpen] = useState(false);
@@ -53,7 +70,7 @@ export const Config = () => {
 
   const handleConfirmar = async () => {
     if (!passwordImport) {
-      setErrorContent("Digite a senha do cofre");
+      setErrorContent(t("settings.vaultPasswordRequired"));
       return;
     }
 
@@ -80,7 +97,7 @@ export const Config = () => {
       setIsLoading(false);
       setIsModalOpen(true);
       setIsImportPasswordOpen(true);
-      setErrorContent("Senha incorreta");
+      setErrorContent(t("settings.incorrectPassword"));
     }
   };
 
@@ -170,7 +187,7 @@ export const Config = () => {
 
   const handleDelete = async () => {
     if (!passwordDelete) {
-      setErrorContent("Digite a senha do cofre");
+      setErrorContent(t("settings.vaultPasswordRequired"));
       return;
     }
 
@@ -190,7 +207,7 @@ export const Config = () => {
       setIsLoading(false);
       setIsModalOpen(true);
       setIsDelete(true);
-      setErrorContent("Senha incorreta");
+      setErrorContent(t("settings.incorrectPassword"));
     } finally {
       setIsLoading(false);
     }
@@ -202,22 +219,26 @@ export const Config = () => {
         <div className="flex gap-1 items-center justify-center mb-[-20px]">
           <Settings size={32} className="text-brand" />
           <h2 className="text-[24px] font-bold">
-            CONFIGURAÇÕES
+            {t("settings.title")}
           </h2>
         </div>
         <div className="w-full flex flex-col gap-3">
-          <h3 className="font-bold border-l-4 border-brand pl-2">APARÊNCIA</h3>
+          <h3 className="font-bold border-l-4 border-brand pl-2">{t("settings.appearance")}</h3>
           <ThemeSelect />
+        </div>
+        <div className="w-full flex flex-col gap-3">
+          <h3 className="font-bold border-l-4 border-brand pl-2">{t("settings.language")}</h3>
+          <LanguageSelect />
         </div>
         <div className="flex flex-col gap-4 w-full items-center">
           <div className="w-full">
             <div className="relative flex flex-col w-full gap-2">
-              <h3 className="font-bold border-l-4 border-brand pl-2">SALVAMENTO AUTOMÁTICO</h3>
+              <h3 className="font-bold border-l-4 border-brand pl-2">{t("settings.autoSave")}</h3>
               <button
                 onClick={() => setIsOpen(!isOpen)}
                 className={`flex items-center justify-between bg-surface border ${isOpen ? "border-line-focus" : "border-line"} h-[45px] w-full px-3 cursor-pointer transition-colors`}
               >
-                <span>{AUTO_SAVE_INTERVAL_OPTIONS[selectedOptionId]?.title}</span>
+                <span>{getAutoSaveTitle(AUTO_SAVE_INTERVAL_OPTIONS[selectedOptionId]?.value, t)}</span>
                 <ChevronDown
                   size={18}
                   className={`text-muted transition-transform ${isOpen ? "rotate-180" : ""}`}
@@ -235,7 +256,7 @@ export const Config = () => {
                       }}
                       className="flex items-center justify-between px-4 py-2 hover:bg-surface-raised cursor-pointer text-sm text-secondary transition-colors"
                     >
-                      <span>{option.title}</span>
+                      <span>{getAutoSaveTitle(option.value, t)}</span>
                       {selectedOptionId === option.value && (
                         <Check size={16} className="text-brand" />
                       )}
@@ -251,7 +272,7 @@ export const Config = () => {
               icon={Save}
               disabled={true}
               color="border-brand text-brand hover:bg-brand w-fit"
-              label={"SALVANDO..."}
+              label={t("settings.saving")}
             />
             :
             <Button
@@ -259,19 +280,19 @@ export const Config = () => {
               icon={Save}
               onClick={onSave}
               color="border-brand text-brand hover:bg-brand w-fit"
-              label={"SALVAR"}
+              label={t("settings.save")}
             />
           }
         </div>
         <div className="w-full flex flex-col gap-2">
-          <h3 className="font-bold border-l-4 border-brand pl-2">EXPORTAR/IMPORTAR</h3>
+          <h3 className="font-bold border-l-4 border-brand pl-2">{t("settings.exportImport")}</h3>
           <div className="flex gap-2">
             <motion.button
               whileTap={{ scale: 0.97 }}
               className="bg-surface border border-line font-medium cursor-pointer py-5 flex-1 flex items-center justify-center gap-2 hover:border-line-strong hover:bg-surface-raised active:bg-surface-active select-none"
               onClick={onExport}
             >
-              <Download /> EXPORTAR
+              <Download /> {t("settings.export")}
             </motion.button>
 
             <motion.button
@@ -279,26 +300,26 @@ export const Config = () => {
               className="bg-surface border border-line font-medium cursor-pointer py-5 flex-1 flex items-center justify-center gap-2 hover:border-line-strong hover:bg-surface-raised active:bg-surface-active select-none"
               onClick={() => setImportVaultStep(true)}
             >
-              <Upload /> IMPORTAR
+              <Upload /> {t("settings.import")}
             </motion.button>
           </div>
           {importVaultStep && (
             <Step
               setImportVaultStep={setImportVaultStep}
-              title={"Substituir Cofre Atual?"}
+              title={t("settings.replaceVaultTitle")}
               onClickGrayButton={() => setImportVaultStep(false)}
               onClickBlueButton={async () => {
                 setImportVaultStep(false);
                 await onImport();
               }}
             >
-              Esta ação irá <strong className="text-danger">sobrescrever todos os dados</strong> do seu cofre atual pelo arquivo importado. Deseja continuar?
+              {t("settings.replaceVaultLead")}<strong className="text-danger">{t("settings.overwriteData")}</strong>{t("settings.replaceVaultTail")}
             </Step>
 
           )}
         </div>
         <div className="flex flex-col w-full gap-2">
-          <h3 className="font-bold border-l-4 border-red-alert pl-2">DELETAR COFRE</h3>
+          <h3 className="font-bold border-l-4 border-red-alert pl-2">{t("settings.deleteVault")}</h3>
           <Button
             iconsSize={18}
             icon={Trash2}
@@ -306,12 +327,12 @@ export const Config = () => {
               setDeleteVaultStep(true);
             }}
             color="border-red-alert text-red-alert hover:bg-red-alert w-fit m-auto"
-            label={"DELETAR"}
+            label={t("settings.delete")}
           />
           {deleteVaultStep && (
             <Step
               setImportVaultStep={setDeleteVaultStep}
-              title="Deletar o cofre permanentemente?"
+              title={t("settings.deleteVaultTitle")}
               onClickGrayButton={() => setDeleteVaultStep(false)}
               onClickBlueButton={() => {
                 setDeleteVaultStep(false);
@@ -319,7 +340,7 @@ export const Config = () => {
                 setIsModalOpen(true);
               }}
             >
-              Esta ação irá <strong className="text-danger">apagar permanentemente</strong> seu cofre. Deseja continuar?
+              {t("settings.deleteVaultLead")}<strong className="text-danger">{t("settings.deletePermanentlyText")}</strong>{t("settings.deleteVaultTail")}
             </Step>
           )}
         </div>
@@ -342,13 +363,13 @@ export const Config = () => {
             isMouseDownOnBackdrop.current = false;
           }}>
           {isLoading && (
-            <Loading text="Abrindo o cofre importado..." />
+            <Loading text={t("settings.openingImportedVault")} />
           )}
           {!isLoading && isImportPasswordOpen && (
             <div
               onClick={(e) => e.stopPropagation()}
               className="flex flex-col max-w-90 w-full items-center gap-2">
-              <p className="font-medium whitespace-nowrap">Digite a senha de acesso do cofre importado</p>
+              <p className="font-medium whitespace-nowrap">{t("settings.importPassword")}</p>
               <Input
                 autoFocus={true}
                 isPasswordIcon={true}
@@ -361,7 +382,7 @@ export const Config = () => {
               />
               <div className="flex w-full gap-2">
                 <GrayButton
-                  text="Voltar"
+                  text={t("settings.back")}
                   className="flex-1 py-2.5"
                   onClick={() => {
                     setIsModalOpen(false);
@@ -374,7 +395,7 @@ export const Config = () => {
                 />
                 <BlueButton
                   className="flex-1"
-                  text="Concluir"
+                  text={t("settings.finish")}
                   onClick={async () => {
                     await handleConfirmar();
                   }}
@@ -386,7 +407,7 @@ export const Config = () => {
             <div
               onClick={(e) => e.stopPropagation()}
               className="flex flex-col max-w-90 w-full items-center gap-2">
-              <p className="font-medium whitespace-nowrap text-zinc-100">Digite a senha do seu cofre para confirmar a exclusão</p>
+              <p className="font-medium whitespace-nowrap text-zinc-100">{t("settings.deletePassword")}</p>
               <Input
                 autoFocus={true}
                 isPasswordIcon={true}
@@ -399,7 +420,7 @@ export const Config = () => {
               />
               <div className="flex w-full gap-2">
                 <GrayButton
-                  text="Voltar"
+                  text={t("settings.back")}
                   className="flex-1 py-2.5"
                   onClick={() => {
                     setIsModalOpen(false);
@@ -410,7 +431,7 @@ export const Config = () => {
                 />
                 <BlueButton
                   className="flex-1 bg-red-alert hover:bg-red-alert/90 active:bg-red-alert/95 border-none"
-                  text="DELETAR"
+                  text={t("settings.delete")}
                   onClick={async () => {
                     await handleDelete();
                   }}

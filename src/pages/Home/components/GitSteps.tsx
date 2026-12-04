@@ -12,6 +12,7 @@ import { useStorageSync } from "@/hooks/useStorageSync";
 import { formatGitHubRemoteUrl } from "@/utils/utils";
 import { useCloudStore } from "@/hooks/useCloudStore";
 import { saveSettings } from "@/config/settingsStore";
+import { useTranslation } from "react-i18next";
 
 type Step =
   | "select"
@@ -25,6 +26,7 @@ export const GitSteps = ({
 }: {
   onClose?: () => void;
 }) => {
+  const { t } = useTranslation();
   const [step, setStep] = useState<Step>("select");
   const [remoteUrl, setRemoteUrl] = useState("");
   const [error, setError] = useState("");
@@ -56,7 +58,7 @@ export const GitSteps = ({
       setError(
         cause instanceof Error
           ? cause.message
-          : "Não foi possível selecionar a pasta.",
+          : t("git.selectFolderError"),
       );
 
       setStep("error");
@@ -66,7 +68,7 @@ export const GitSteps = ({
   const connectRepository = async () => {
     if (!remoteUrl.trim()) {
       setError(
-        "Informe o link do repositório do GitHub.",
+        t("git.enterUrlError"),
       );
 
       return;
@@ -83,7 +85,7 @@ export const GitSteps = ({
       const connected = await connect("git");
 
       if (!connected) {
-        throw new Error("Não foi possível validar o repositório Git.");
+        throw new Error(t("git.validateError"));
       }
 
       setStep("success");
@@ -91,7 +93,7 @@ export const GitSteps = ({
       setError(
         cause instanceof Error
           ? cause.message
-          : "Não foi possível configurar o repositório.",
+          : t("git.configureError"),
       );
 
       setStep("error");
@@ -103,13 +105,13 @@ export const GitSteps = ({
       <div className="home-neutral-surface w-full max-w-md border border-line bg-surface-low p-6 text-primary shadow-2xl">
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-lg font-bold">
-            Sincronização com GitHub
+            {t("git.title")}
           </h2>
 
           {step !== "loading" && (
             <button
               onClick={onClose}
-              aria-label="Fechar"
+              aria-label={t("git.close")}
               className="text-muted hover:text-primary cursor-pointer"
             >
               <X size={20} />
@@ -120,8 +122,7 @@ export const GitSteps = ({
         {step === "select" && (
           <div className="space-y-5">
             <p className="text-sm text-muted">
-              Selecione a pasta do repositório no seu
-              computador.
+              {t("git.selectFolder")}
             </p>
 
             <button
@@ -129,7 +130,7 @@ export const GitSteps = ({
               className="flex w-full cursor-pointer items-center justify-center gap-2 border border-line-strong bg-surface px-4 py-3 text-sm hover:border-line-focus"
             >
               <FolderOpen size={18} />
-              Selecionar pasta
+              {t("git.chooseFolder")}
             </button>
           </div>
         )}
@@ -137,9 +138,7 @@ export const GitSteps = ({
         {step === "github" && (
           <div className="space-y-4">
             <p className="text-sm text-secondary">
-              Essa pasta ainda não é um repositório Git.
-              Crie um repositório no GitHub e cole o link
-              abaixo.
+              {t("git.notRepository")}
             </p>
 
             <input
@@ -147,7 +146,7 @@ export const GitSteps = ({
               onChange={(event) =>
                 setRemoteUrl(event.target.value)
               }
-              placeholder="https://github.com/usuario/repositorio.git"
+              placeholder={t("git.repositoryUrl")}
               className="w-full border border-line-strong bg-surface px-3 py-3 text-sm outline-none focus:border-line-focus"
             />
 
@@ -156,7 +155,7 @@ export const GitSteps = ({
               disabled={gitRepository.isLoading}
               className="home-primary-action w-full cursor-pointer bg-brand px-4 py-3 text-sm font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Configurar repositório
+              {t("git.configure")}
             </button>
           </div>
         )}
@@ -164,8 +163,7 @@ export const GitSteps = ({
         {step === "loading" && (
           <div className="flex flex-col items-center gap-3 py-8 text-sm text-secondary">
             <Loader2 className="animate-spin" />
-            Configurando e sincronizando o
-            repositório...
+            {t("git.configuring")}
           </div>
         )}
 
@@ -173,7 +171,7 @@ export const GitSteps = ({
           <div className="space-y-4">
             <div className="flex items-center gap-2 text-success">
               <Check size={20} />
-              Repositório conectado.
+              {t("git.connected")}
             </div>
 
             <p className="break-all text-xs text-muted">
@@ -184,7 +182,7 @@ export const GitSteps = ({
               onClick={onClose}
               className="home-primary-action w-full cursor-pointer bg-brand px-4 py-3 text-sm font-bold text-white hover:bg-blue-700"
             >
-              Continuar
+              {t("git.continue")}
             </button>
           </div>
         )}
@@ -206,7 +204,7 @@ export const GitSteps = ({
               }
               className="w-full cursor-pointer border border-line-strong px-4 py-3 text-sm hover:border-line-focus"
             >
-              Tentar novamente
+              {t("git.tryAgain")}
             </button>
           </div>
         )}

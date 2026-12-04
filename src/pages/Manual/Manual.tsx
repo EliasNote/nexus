@@ -2,15 +2,22 @@ import { dashboardRoute } from "@/App";
 import { ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
-import ManualContent from './manual.mdx';
-import manualRaw from "./manual.mdx?raw";
 import { getHeadings } from "@/utils/utils";
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import ManualContentEn from "./manual.en.mdx";
+import manualEnglishRaw from "./manual.en.mdx?raw";
+import ManualContentPt from "./manual.mdx";
+import manualPortugueseRaw from "./manual.mdx?raw";
 
 const Manual = () => {
+  const { i18n } = useTranslation();
+  const isEnglish = i18n.resolvedLanguage?.startsWith("en") ?? false;
+  const ManualContent = isEnglish ? ManualContentEn : ManualContentPt;
+  const manualRaw = isEnglish ? manualEnglishRaw : manualPortugueseRaw;
   const [selected, setSelected] = useState(0);
   const contentRef = useRef<HTMLDivElement>(null);
-  const titles = getHeadings(manualRaw)
+  const titles = getHeadings(manualRaw);
   const navigate = useNavigate();
 
   const scrollToHeading = (index: number) => {

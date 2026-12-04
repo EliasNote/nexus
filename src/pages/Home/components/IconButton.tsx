@@ -6,6 +6,7 @@ import { useCloudStore } from "@/hooks/useCloudStore";
 import { GitSteps } from "./GitSteps";
 import { saveSettings } from "@/config/settingsStore";
 import { logger } from "@/utils/logger";
+import { useTranslation } from "react-i18next";
 
 export const IconButton = ({
   id,
@@ -18,6 +19,7 @@ export const IconButton = ({
   title?: string;
   subtitle?: string;
 }) => {
+  const { t } = useTranslation();
   const { connect } = useStorageSync();
 
   const [openGitSteps, setOpenGitSteps] =
@@ -120,7 +122,7 @@ export const IconButton = ({
         {isActive && (
           <span className="ml-3 flex items-center gap-2 text-[12px] font-bold text-muted">
             <span className="h-1.5 w-1.5 bg-green-500" />
-            ATIVO
+            {t("cloud.active")}
           </span>
         )}
       </button>

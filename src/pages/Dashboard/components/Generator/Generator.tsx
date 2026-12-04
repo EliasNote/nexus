@@ -6,6 +6,7 @@ import { GeneratorOptions } from "./Components/GeneratorOptions";
 import { copyToClipboard } from "@/utils/utils";
 import { generateCustomPassword, type GeneratorConfig } from "@/hooks/usePasswordGenerator";
 import { logger } from "@/utils/logger";
+import { useTranslation } from "react-i18next";
 
 export const Generator = ({
   onChange,
@@ -16,6 +17,7 @@ export const Generator = ({
   onClick?: () => void;
   isCredential?: boolean;
 }) => {
+  const { t } = useTranslation();
   const [options, setOptions] = useState<GeneratorConfig>({
     length: 10,
     lowercase: true,
@@ -95,7 +97,7 @@ export const Generator = ({
         <div className="flex gap-1 items-center justify-center">
           <Binary size={32} className="text-brand" />
           <h2 className="text-[24px] text-primary font-bold">
-            GERADOR DE SENHAS
+            {t("generator.title")}
           </h2>
         </div>
         <div className="flex flex-col w-full gap-10">
@@ -116,7 +118,7 @@ export const Generator = ({
                   onClick?.();
                 }}
               >
-                <span>UTILIZAR SENHA</span>
+                <span>{t("generator.usePassword")}</span>
                 <ArrowRight size={22} strokeWidth={2.5} />
               </button>
             ) : (
@@ -133,7 +135,7 @@ export const Generator = ({
                 ) : (
                   <Copy size={22} strokeWidth={2} />
                 )}
-                <span>COPIAR</span>
+                <span>{t("generator.copy")}</span>
               </button>
             )}
             <motion.button
@@ -150,7 +152,7 @@ export const Generator = ({
               >
                 <RefreshCw size={22} strokeWidth={2} />
               </motion.div>
-              <span>REGERAR</span>
+              <span>{t("generator.regenerate")}</span>
             </motion.button>
           </div>
         </div>

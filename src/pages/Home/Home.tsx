@@ -22,13 +22,23 @@ import { CLOUD_OPTIONS } from "@/utils/constants";
 import { BlueButton } from "./components/BlueButton";
 import { GrayButton } from "./components/GrayButton";
 import { logger } from "@/utils/logger";
+import { useTranslation } from "react-i18next";
+import { LanguageSelect } from "@/components/LanguageSelect";
 
 export const Home = () => {
+  const { t } = useTranslation();
   const theme = useThemeStore((state) => state.preference);
   const setTheme = useThemeStore((state) => state.setPreference);
   const nextTheme = theme === "light" ? "dark" : theme === "dark" ? "system" : "light";
-  const themeNames = { light: "claro", dark: "escuro", system: "do sistema" };
-  const themeLabel = `Tema ${themeNames[theme]}. Ativar tema ${themeNames[nextTheme]}`;
+  const themeNames = {
+    light: t("theme.next.light"),
+    dark: t("theme.next.dark"),
+    system: t("theme.next.system"),
+  };
+  const themeLabel = t("theme.activate", {
+    current: themeNames[theme],
+    next: themeNames[nextTheme],
+  });
   const ThemeIcon = theme === "light" ? Sun : theme === "dark" ? Moon : Monitor;
   const { upload, download, exists } = useStorageSync();
   const isDesktop = isTauri();
@@ -88,7 +98,7 @@ export const Home = () => {
   const handleConcluir = async () => {
     try {
       if (!password) {
-        setErrorContent("Digite sua senha mestra para continuar.");
+        setErrorContent(t("home.enterMasterPassword"));
         return;
       }
 
@@ -104,15 +114,7 @@ export const Home = () => {
         const encryptedVault = await download();
 
         if (!encryptedVault) {
-          throw new Error("Não foi possível carregar o arquivo do cofre.");
-        }
-
-        const isValidEnvelope = Boolean(encryptedVault?.encrypted_vault?.iv);
-
-        if (!isValidEnvelope) {
-          throw new Error(
-            "O arquivo do cofre no Google Drive está corrompido ou em formato inválido.",
-          );
+          throw new Error(t("home.vaultReadError"));
         }
 
         let vault: Vault;
@@ -123,7 +125,7 @@ export const Home = () => {
           );
         } catch (error) {
           logger.error("Erro ao descriptografar", error);
-          setErrorContent("Senha incorreta ou cofre corrompido.");
+          setErrorContent(t("home.incorrectPassword"));
           setIsLoading(false);
           return;
         }
@@ -153,7 +155,7 @@ export const Home = () => {
       setErrorContent(
         error instanceof Error
           ? error.message
-          : "Erro inesperado ao sincronizar com o cofre.",
+          : t("home.unexpectedSyncError"),
       );
       setIsLoading(false);
     }
@@ -173,7 +175,8 @@ export const Home = () => {
         smooth={false}
         classname="home-wallpaper fixed inset-0 z-0 pointer-events-none"
       />
-      <div className="absolute right-5 top-5 z-20">
+      <div className="absolute right-5 top-5 z-20 flex items-center gap-2">
+        <LanguageSelect />
         <button
           type="button"
           aria-label={themeLabel}
@@ -198,9 +201,9 @@ export const Home = () => {
                 <h1 className="font-medium">Nexus</h1>
               </div>
               <div className="flex gap-3">
-                <BlueButton text="Começar" onClick={nextStep} />
+                <BlueButton text={t("home.start")} onClick={nextStep} />
                 <GrayButton
-                  text="Manual"
+                  text={t("home.manual")}
                   onClick={() => navigate(manualRoute)}
                 />
               </div>
@@ -219,6 +222,12 @@ export const Home = () => {
                     return null;
                   }
 
+                  const cloudOptionText = option.id === "local"
+                    ? { title: t("cloud.local.title"), subtitle: t("cloud.local.subtitle") }
+                    : option.id === "git"
+                      ? { title: t("cloud.git.title"), subtitle: t("cloud.git.subtitle") }
+                      : { title: t("cloud.google.title"), subtitle: t("cloud.google.subtitle") };
+
                   return (
                     <IconButton
                       id={option.id}
@@ -231,19 +240,19 @@ export const Home = () => {
                           className="text-muted"
                         />
                       }
-                      title={option.title}
-                      subtitle={option.subtitle}
+                      title={cloudOptionText.title}
+                      subtitle={cloudOptionText.subtitle}
                     />
                   );
                 })}
               </div>
               <div className="flex gap-3 items-start">
                 <BlueButton
-                  text="Próximo"
+                  text={t("home.next")}
                   onClick={nextStep}
                   disabled={!canContinue}
                 />
-                <GrayButton text="Anterior" onClick={prevStep} />
+                <GrayButton text={t("home.previous")} onClick={prevStep} />
               </div>
             </div>
           </Step>
@@ -252,7 +261,7 @@ export const Home = () => {
           <Step key="step2" direction={direction}>
             <div className="flex w-[min(384px,calc(100vw-32px))] flex-col items-center gap-4">
               <div className="flex w-full flex-col items-start">
-                <p className="mb-1.5 text-sm font-bold">SENHA MESTRA</p>
+                <p className="mb-1.5 text-sm font-bold">{t("home.masterPassword")}</p>
                 <Input
                   autoFocus={true}
                   isPasswordIcon={true}
@@ -266,14 +275,14 @@ export const Home = () => {
               </div>
               <div className="flex gap-3">
                 <BlueButton
-                  text="Concluir"
+                  text={t("home.finish")}
                   onClick={async () => {
                     setIsLoading(true);
                     await handleConcluir();
                     setIsLoading(false);
                   }}
                 />
-                <GrayButton text="Anterior" onClick={prevStep} />
+                <GrayButton text={t("home.previous")} onClick={prevStep} />
               </div>
             </div>
           </Step>
@@ -294,7 +303,7 @@ export const Home = () => {
               animate={{ opacity: 1 }}
               className="text-sm text-secondary font-bold"
             >
-              Abrindo seu cofre...
+              {t("home.openingVault")}
             </motion.p>
           </div>
         )}
