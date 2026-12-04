@@ -117,14 +117,6 @@ export const Home = () => {
           throw new Error(t("home.vaultReadError"));
         }
 
-        const isValidEnvelope = Boolean(encryptedVault?.encrypted_vault?.iv);
-
-        if (!isValidEnvelope) {
-          throw new Error(
-            t("home.cloudVaultReadError"),
-          );
-        }
-
         let vault: Vault;
         try {
           vault = await getCryptoService().decryptVault(

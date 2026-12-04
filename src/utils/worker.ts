@@ -24,6 +24,22 @@ const zxcvbn = new ZxcvbnFactory({
 
 type CryptoBytes = Uint8Array<ArrayBuffer>;
 
+const getErrorDetails = (error: unknown): string => {
+  if (!(error instanceof Error)) return String(error);
+
+  const cause = error.cause;
+  const causeDetails =
+    cause === undefined
+      ? ""
+      : `; causa: ${
+          cause instanceof Error
+            ? `${cause.name}: ${cause.message}`
+            : String(cause)
+        }`;
+
+  return `${error.name}: ${error.message}${causeDetails}`;
+};
+
 const createBytes = (length: number): CryptoBytes =>
   new Uint8Array(length) as CryptoBytes;
 
@@ -285,27 +301,36 @@ const cryptoService = {
       const combinedDek = createBytes(dekCiphertext.length + dekTag.length);
       combinedDek.set(dekCiphertext);
       combinedDek.set(dekTag, dekCiphertext.length);
+      
+      try {
+        const rawDekBuffer = await crypto.subtle.decrypt(
+          { name: "AES-GCM", iv: dekIv, tagLength: 128 },
+          currentKek!,
+          combinedDek,
+        );
 
-      const rawDekBuffer = await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv: dekIv, tagLength: 128 },
-        currentKek!,
-        combinedDek,
-      );
+        secureKey = await crypto.subtle.importKey(
+          "raw",
+          rawDekBuffer,
+          { name: "AES-GCM" },
+          false,
+          ["encrypt", "decrypt"],
+        );
+        kekKey = currentKek!;
+      } catch (e) {
+        throw new Error("Senha incorreta ou cofre corrompido na descriptografia do DEK", { cause: e });
+      }
 
-      secureKey = await crypto.subtle.importKey(
-        "raw",
-        rawDekBuffer,
-        { name: "AES-GCM" },
-        false,
-        ["encrypt", "decrypt"],
-      );
-      kekKey = currentKek!;
+      
 
       return vault;
     } catch (e) {
       secureKey = null;
       kekKey = null;
-      throw new Error("Senha incorreta ou cofre corrompido", { cause: e });
+      throw new Error(
+        `Senha incorreta ou cofre corrompido. Detalhe: ${getErrorDetails(e)}`,
+        { cause: e },
+      );
     }
   },
 
