@@ -4,12 +4,6 @@ export const CREDENTIAL_TYPES = {
   NOTE: "note",
 } as const;
 
-export const CREDENTIAL_TYPES_LABELS = {
-  [CREDENTIAL_TYPES.LOGIN]: "LOGIN",
-  [CREDENTIAL_TYPES.CARD]: "CARTÃO",
-  [CREDENTIAL_TYPES.NOTE]: "NOTA",
-};
-
 export type CredentialType =
   (typeof CREDENTIAL_TYPES)[keyof typeof CREDENTIAL_TYPES];
 

@@ -4,6 +4,7 @@ import { copyToClipboard } from "@/utils/utils";
 import { Copy, Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { logger } from "@/utils/logger";
+import { useTranslation } from "react-i18next";
 
 const Credential = ({
   selected,
@@ -14,6 +15,7 @@ const Credential = ({
   setSelectedSideCredential: (id: string | null) => void;
   credential: CredentialSummary;
 }) => {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const copyTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -24,7 +26,7 @@ const Credential = ({
   const getSubtitle = () => {
     switch (credential.type) {
       case "login":
-        return credential.username || "Sem usuário";
+        return credential.username || t("credentials.noUser");
       case "card":
         return credential.holderName;
       case "note":
@@ -72,7 +74,7 @@ const Credential = ({
 
       <button
         type="button"
-        aria-label={copied ? "Senha copiada" : "Copiar senha"}
+        aria-label={copied ? t("credentials.passwordCopied") : t("credentials.copyPassword")}
         className={`flex-shrink-0 flex text-transparent group-hover:text-muted justify-end items-center cursor-pointer ${selected ? "hover:text-primary" : "hover:text-brand"}`}
         onClick={(e) => {
           e.stopPropagation();

@@ -2,6 +2,7 @@ import * as Switch from "@radix-ui/react-switch";
 import { RangeSlider } from "./RangeSlider";
 import { SwitchButton } from "./SwitchButton";
 import type { GeneratorConfig } from "@/hooks/usePasswordGenerator";
+import { useTranslation } from "react-i18next";
 
 interface GeneratorOptionsProps {
   options: GeneratorConfig;
@@ -18,6 +19,7 @@ export const GeneratorOptions = ({
   minLength,
   maxLength,
 }: GeneratorOptionsProps) => {
+  const { t } = useTranslation();
   const handleMinChange = (
     val: string,
     key: keyof GeneratorConfig,
@@ -45,7 +47,7 @@ export const GeneratorOptions = ({
   return (
     <div className="flex flex-col w-full gap-5 items-center bg-surface border border-line p-5">
       <div className="flex items-center justify-between w-full">
-        <span className="text-primary">TAMANHO</span>
+        <span className="text-primary">{t("generator.size")}</span>
         <input
           className="text-primary text-center text-xl w-12 h-10 focus-within:border-line-focus bg-surface-raised border border-line-strong outline-none"
           type="text"
@@ -74,7 +76,7 @@ export const GeneratorOptions = ({
             }
           }}
         />
-        <span className="text-transparent">TAMANHO</span>
+        <span className="text-transparent">{t("generator.size")}</span>
       </div>
 
       <RangeSlider
@@ -92,7 +94,7 @@ export const GeneratorOptions = ({
             handleToggle={handleToggle}
           />
           <div className="flex items-center gap-1.5 mt-1">
-            <span className="text-xs text-muted font-medium">MÍN:</span>
+            <span className="text-xs text-muted font-medium">{t("generator.minimum")}</span>
             <input
               type="text"
               pattern="[0-9]*"
@@ -115,7 +117,7 @@ export const GeneratorOptions = ({
             handleToggle={handleToggle}
           />
           <div className="flex items-center gap-1.5 mt-1">
-            <span className="text-xs text-muted font-medium">MÍN:</span>
+            <span className="text-xs text-muted font-medium">{t("generator.minimum")}</span>
             <input
               type="text"
               pattern="[0-9]*"
@@ -138,7 +140,7 @@ export const GeneratorOptions = ({
             handleToggle={handleToggle}
           />
           <div className="flex items-center gap-1.5 mt-1">
-            <span className="text-xs text-muted font-medium">MÍN:</span>
+            <span className="text-xs text-muted font-medium">{t("generator.minimum")}</span>
             <input
               type="text"
               pattern="[0-9]*"
@@ -161,7 +163,7 @@ export const GeneratorOptions = ({
             handleToggle={handleToggle}
           />
           <div className="flex items-center gap-1.5 mt-1">
-            <span className="text-xs text-muted font-medium">MÍN:</span>
+            <span className="text-xs text-muted font-medium">{t("generator.minimum")}</span>
             <input
               type="text"
               pattern="[0-9]*"
@@ -180,7 +182,7 @@ export const GeneratorOptions = ({
       <div className="flex w-full justify-around gap-2 pt-3 border-t border-line">
         <div className="flex flex-col gap-1 items-center">
           <div className="flex flex-col items-center">
-            <span className="text-sm font-bold text-primary">SÍMBOLOS PADRÕES</span>
+            <span className="text-sm font-bold text-primary">{t("generator.standardSymbols")}</span>
             <span className="text-xs text-muted">
               {options.standardSymbols
                 ? "!@#$%*()_+-="
@@ -202,7 +204,7 @@ export const GeneratorOptions = ({
         </div>
         <div className="flex flex-col gap-1 items-center">
           <div className="flex flex-col items-center">
-            <span className="text-sm font-bold text-primary">REMOVER CARACTERES AMBIGUOS</span>
+            <span className="text-sm font-bold text-primary">{t("generator.excludeAmbiguous")}</span>
             <span className="text-xs text-muted">
               il1Lo0IO
             </span>
@@ -224,11 +226,11 @@ export const GeneratorOptions = ({
       <div className="flex flex-col w-full gap-4 pt-3 border-t border-line">
         <div className="flex flex-col gap-1 w-full">
           <label className="text-sm font-bold text-primary">
-            CARACTERES OBRIGATÓRIOS
+            {t("generator.requiredCharacters")}
           </label>
           <input
             type="text"
-            placeholder="Ex: @#$_aB1"
+            placeholder={t("generator.includePlaceholder")}
             value={options.includeChars}
             onChange={(e) =>
               setOptions((prev) => ({ ...prev, includeChars: e.target.value }))
@@ -239,11 +241,11 @@ export const GeneratorOptions = ({
 
         <div className="flex flex-col gap-1 w-full">
           <label className="text-sm font-bold text-primary">
-            EXCLUIR CARACTERES ESPECÍFICOS
+            {t("generator.excludeCharacters")}
           </label>
           <input
             type="text"
-            placeholder="Ex: abc123"
+            placeholder={t("generator.excludePlaceholder")}
             value={options.excludeChars}
             onChange={(e) =>
               setOptions((prev) => ({ ...prev, excludeChars: e.target.value }))

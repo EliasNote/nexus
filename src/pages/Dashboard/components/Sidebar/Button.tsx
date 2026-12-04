@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { EllipsisVertical, Pencil, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 export const Button = ({
   id,
@@ -26,6 +27,7 @@ export const Button = ({
   onRenameDirectory?: (name: string) => void | Promise<void>;
   onDeleteDirectory?: () => void;
 }) => {
+  const { t } = useTranslation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [titleText, setTitleText] = useState(title);
   const [isRenameDirectory, setIsRenameDirectory] = useState(false);
@@ -132,7 +134,7 @@ export const Button = ({
         <div className="relative" ref={menuRef}>
           <button
             type="button"
-            aria-label={`Opcoes de ${title}`}
+            aria-label={t("dashboard.directoryOptions", { name: title })}
             className={`flex items-center justify-center opacity-0 group-hover:opacity-100 text-muted hover:text-secondary transition-opacity cursor-pointer ${isMenuOpen ? "opacity-100 text-secondary" : ""}`}
             onClick={(event) => {
               event.stopPropagation();
@@ -156,7 +158,7 @@ export const Button = ({
                 }}
               >
                 <Pencil size={14} />
-                Renomear
+                {t("dashboard.rename")}
               </button>
 
               <button
@@ -168,7 +170,7 @@ export const Button = ({
                 }}
               >
                 <Trash2 size={14} />
-                Excluir
+                {t("dashboard.delete")}
               </button>
             </div>
           )}

@@ -11,6 +11,7 @@ import {
   Settings,
 } from "lucide-react";
 import { motion } from "motion/react";
+import type { TFunction } from "i18next";
 
 export const SIDEBAR_BUTTONS_IDS = {
   all: "all",
@@ -21,33 +22,33 @@ export const SIDEBAR_BUTTONS_IDS = {
   config: "config",
 };
 
-export const defaults = (iconsSize: number) => [
+export const defaults = (iconsSize: number, t: TFunction) => [
   {
     id: SIDEBAR_BUTTONS_IDS.all,
-    title: "TODOS OS ITENS",
+    title: t("dashboard.allItems"),
     icon: <LayoutGrid size={iconsSize} />,
   },
   {
     id: SIDEBAR_BUTTONS_IDS.favorites,
-    title: "FAVORITOS",
+    title: t("dashboard.favorites"),
     icon: <Star size={iconsSize} />,
   },
   {
     id: SIDEBAR_BUTTONS_IDS.trash,
-    title: "LIXEIRA",
+    title: t("dashboard.trash"),
     icon: <Trash2 size={iconsSize} />,
   }
 ];
 
-export const tools = (iconsSize: number) => [
+export const tools = (iconsSize: number, t: TFunction) => [
   {
     id: SIDEBAR_BUTTONS_IDS.generator,
-    title: "GERADOR",
+    title: t("dashboard.generator"),
     icon: <Binary size={iconsSize} />,
   },
   {
     id: SIDEBAR_BUTTONS_IDS.audit,
-    title: "AUDITORIA",
+    title: t("dashboard.audit"),
     icon: <Shield size={iconsSize} />,
   },
 ];
@@ -80,22 +81,23 @@ export const footers = (
   iconsSize: number,
   isPendingSync: boolean,
   isSaving: boolean,
+  t: TFunction,
 ) => [
   {
     id: "sync",
-    title: "SINCRONIZAR",
+    title: t("dashboard.sync"),
     icon: cloudIcons(iconsSize)[
       isSaving ? "isSaving" : isPendingSync ? "unsynced" : "synced"
     ],
   },
   {
     id: "config",
-    title: "CONFIGURAÇÕES",
+    title: t("dashboard.settings"),
     icon: <Settings size={iconsSize} />,
   },
   {
     id: "logout",
-    title: "SAIR",
+    title: t("dashboard.logout"),
     icon: <LogOut size={iconsSize} />,
   },
 ];
@@ -104,8 +106,9 @@ export const getAllButtons = (
   iconsSize: number,
   isPendingSync: boolean,
   isSaving: boolean,
+  t: TFunction,
 ) => ({
-  defaults: defaults(iconsSize),
-  tools: tools(iconsSize),
-  footers: footers(iconsSize, isPendingSync, isSaving),
+  defaults: defaults(iconsSize, t),
+  tools: tools(iconsSize, t),
+  footers: footers(iconsSize, isPendingSync, isSaving, t),
 });

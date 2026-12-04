@@ -1,6 +1,7 @@
 import type { Credential, CredentialType, CredentialSummary } from "@/utils/vault";
 import { AddButton } from "../AddButton";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 export const Footer = ({
   isCreate,
@@ -13,7 +14,9 @@ export const Footer = ({
   summaryCredential: CredentialSummary | undefined;
   handleStartCreate: (type: CredentialType) => void;
 }) => {
+  const { t, i18n } = useTranslation();
   const isCompromised = summaryCredential?.auditInfo?.isCompromised;
+  const locale = i18n.resolvedLanguage ?? "pt-BR";
 
   return (
     <div
@@ -23,12 +26,12 @@ export const Footer = ({
         <>
           <div className="flex flex-col text-[14px] text-muted w-full">
             <span>
-              CRIADO:
-              {`${new Date(tempCredential?.createdAt).toLocaleDateString("pt-BR")}, ${new Date(tempCredential?.createdAt).toLocaleTimeString("pt-BR")}`}
+              {t("credentials.created")}
+              {`${new Intl.DateTimeFormat(locale).format(new Date(tempCredential?.createdAt))}, ${new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(new Date(tempCredential?.createdAt))}`}
             </span>
             <span>
-              MODIFICADO:
-              {`${new Date(tempCredential?.updatedAt).toLocaleDateString("pt-BR")}, ${new Date(tempCredential?.updatedAt).toLocaleTimeString("pt-BR")}`}
+              {t("credentials.modified")}
+              {`${new Intl.DateTimeFormat(locale).format(new Date(tempCredential?.updatedAt))}, ${new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(new Date(tempCredential?.updatedAt))}`}
             </span>
           </div>
           <div className="flex flex-col items-center justify-center gap-1 font-medium min-w-[180px] [[data-theme=light]_&]:[--success-text:#15803d]">
@@ -39,7 +42,7 @@ export const Footer = ({
             )}
 
             <span className={isCompromised ? "text-red-alert" : "text-success"}>
-              Senha {isCompromised ? "Comprometida" : "Segura"}
+              {t(isCompromised ? "credentials.compromisedPassword" : "credentials.safePassword")}
             </span>
           </div>
         </>

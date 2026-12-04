@@ -2,6 +2,7 @@ import { AlertTriangle } from "lucide-react";
 import { motion } from "motion/react";
 import { BlueButton } from "@/pages/Home/components/BlueButton";
 import { GrayButton } from "@/pages/Home/components/GrayButton";
+import { useTranslation } from "react-i18next";
 
 export const Step = (
   {
@@ -19,6 +20,7 @@ export const Step = (
       children: React.ReactNode
     }
 ) => {
+  const { t } = useTranslation();
 
   return (
     <div
@@ -46,12 +48,12 @@ export const Step = (
 
         <div className="flex gap-3 w-full mt-2">
           <GrayButton
-            text="Voltar"
+            text={t("settings.back")}
             className="flex-1 py-2.5"
             onClick={onClickGrayButton}
           />
           <BlueButton
-            text="Continuar"
+            text={t("git.continue")}
             className="flex-1"
             onClick={onClickBlueButton}
           />

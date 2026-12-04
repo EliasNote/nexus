@@ -1,6 +1,7 @@
 import type { CredentialSummary } from "@/utils/vault";
 import SideCredential from "./SideCredential";
 import { useState, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 
 const SidebarCredentials = ({
   selectedSideCredential,
@@ -13,6 +14,7 @@ const SidebarCredentials = ({
   credentials: CredentialSummary[] | undefined;
   topTitle: string;
 }) => {
+  const { t } = useTranslation();
   const [searchTerm, setSearchTerm] = useState("");
 
   const filteredCredentials = useMemo(() => {
@@ -38,7 +40,7 @@ const SidebarCredentials = ({
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="bg-surface text-primary px-2 py-2 outline-none border border-line-strong focus:border-brand [[data-theme=light]_&]:focus:border-line-focus text-sm w-full"
-          placeholder="Procurar título ou usuário..."
+          placeholder={t("credentials.search")}
         />
       </div>
       <hr className="w-full text-line" />
@@ -54,7 +56,7 @@ const SidebarCredentials = ({
           ))
         ) : (
           <div className="p-4 text-muted text-center text-sm">
-            Nenhum resultado encontrado.
+            {t("credentials.noResults")}
           </div>
         )}
       </div>

@@ -12,8 +12,10 @@ import { Generator } from "./components/Generator/Generator";
 import { Audit } from "./components/Audit/Audit";
 import { Config } from "./components/Config/Config";
 import { logger } from "@/utils/logger";
+import { useTranslation } from "react-i18next";
 
 const Dashboard = () => {
+  const { t } = useTranslation();
   useAutoSave();
 
   const [selected, setSelected] = useState<number | string>("all");
@@ -37,17 +39,17 @@ const Dashboard = () => {
   const getTitle = () => {
     switch (selected) {
       case SIDEBAR_BUTTONS_IDS.all:
-        return "TODOS OS ITENS";
+        return t("dashboard.allItems");
       case SIDEBAR_BUTTONS_IDS.favorites:
-        return "FAVORITOS";
+        return t("dashboard.favorites");
       case SIDEBAR_BUTTONS_IDS.trash:
-        return "LIXEIRA";
+        return t("dashboard.trash");
       default:
         if (typeof selected === "string") {
           const targetDirectory = directories.find((f) => f.id === selected);
           return targetDirectory?.name || "";
         }
-        return "TODOS OS ITENS";
+        return t("dashboard.allItems");
     }
   };
 
@@ -92,7 +94,7 @@ const Dashboard = () => {
   const handleSelectCredential = (id: string | null) => {
     if (isEdit || isCreate) {
       const shouldDiscard = window.confirm(
-        "Descartar as alterações e abrir outra credencial?",
+        t("dashboard.discardChanges"),
       );
       if (!shouldDiscard) return;
     }
@@ -131,7 +133,7 @@ const Dashboard = () => {
     ({
       id: crypto.randomUUID(),
       type: type,
-      title: "Nova Credencial",
+      title: t("dashboard.newCredential"),
       isFavorite: false,
       isDeleted: false,
       directoriesIds: [],
@@ -194,7 +196,7 @@ const Dashboard = () => {
             <div className="flex flex-1 flex-col items-center justify-center gap-3">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
               <span className="text-xs font-mono text-muted">
-                Descriptografando dados...
+                {t("dashboard.decrypting")}
               </span>
             </div>
           ) : (selectedSideCredential && credential && tempVault) ||

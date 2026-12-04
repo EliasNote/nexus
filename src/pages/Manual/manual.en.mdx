@@ -1,0 +1,138 @@
+# 1. Introduction
+Welcome to Nexus, a password manager focused on decentralization and giving users full control over their credentials.
+
+This open-source project uses React and Tailwind to build its interface, and Tauri to package it as a desktop application.
+
+# 2. Important Notices
+<div className="border border-red-500 bg-red-500/10 p-3 text-danger mt-1 mb-3">
+<strong className="text-danger">Warning</strong>: Nexus is a free, open-source project. Nexus is not responsible for losses caused by missing backups, improper use, external service failures, or unofficial software modifications.
+</div>
+
+Nexus is designed to keep users in control of their credentials. Therefore:
+- A forgotten master password cannot be recovered;
+- A lost, deleted, or corrupted vault cannot be restored without a valid backup.
+
+Some features may rely on external services such as Google Drive, GitHub, and Pwned Passwords. Nexus does not control the availability, policies, or changes to these services.
+
+# 3. Best Practices
+
+## 3.1. Protect your master password
+Your master password protects access to the entire vault. Choose a long, unique password that you do not use for any other service.
+
+- Do not share your master password;
+- Do not save your master password inside the vault;
+- Avoid entering it on public or unfamiliar computers;
+- Prefer a long passphrase that is easy for you to remember and hard to guess;
+- Avoid predictable names, dates, ID numbers, or personal information.
+
+## 3.2. Use a different password for every credential
+Use a unique password for each account. Reusing a password means a breach at one service could compromise every account using that credential.
+
+Use the Nexus password generator to create unique, hard-to-guess passwords.
+
+## 3.3. Check the security audit regularly
+The Nexus audit helps identify credentials that may need attention:
+
+- Passwords found in known data breaches;
+- Weak passwords;
+- Reused passwords;
+- Passwords that have not been changed in over 90 days and may need review.
+
+Time since the last change does not, by itself, mean a password is compromised. This alert is a reminder to consider changing it.
+
+When checking for breaches, Nexus never sends your full password. It hashes the password locally and sends only the first five characters of the hash to Pwned Passwords.
+
+## 3.4. Change passwords when there is a risk
+
+Change a password immediately if:
+
+- It appears in the breach audit;
+- It has been reused for another account;
+- The service reports a security incident;
+- You suspect unauthorized access;
+- It has been shared;
+- The device where it was used has been compromised.
+
+You do not need to change every password on a fixed schedule when there is no sign of compromise. Frequent, unnecessary changes can encourage predictable variations of previous passwords.
+
+## 3.5. Take care of your vault file
+Although the vault contents are encrypted:
+
+- Do not manually edit the file contents;
+- Do not rename or move the file while Nexus is open;
+- Do not delete the file or its folder without a valid backup;
+- Protect your operating system account;
+- Keep your device up to date and protected against malware.
+
+# 4. How to Use Nexus
+
+## 4.1. First use
+1. On the first screen, click "Get started";
+<img src="tutorial_acesso_1.webp" className="w-full max-w-[1000px] rounded-sm border border-zinc-800 mb-10"/>
+
+2. On the second screen, choose a storage option and click "Continue";
+<img src="tutorial_acesso_2.webp" className="w-full max-w-[1000px] rounded-sm border border-zinc-800 mb-16"/>
+<p className="mt-[-28px]">Note: Some cloud storage options require you to grant access.</p>
+<img src="tutorial_acesso_3.webp" className="w-full max-w-[1000px] rounded-sm border border-zinc-800 mb-10"/>
+
+3. On the third and final screen, enter your password and click "Finish";
+<img src="tutorial_acesso_4.webp" className="w-full max-w-[1000px] rounded-sm border border-zinc-800 mb-10"/>
+
+<p className="mt-[-28px]">Note: The password you enter the first time becomes the encryption password for your vault. Use the same password every time you open it.</p>
+
+## 4.2. Vault synchronization
+
+Nexus supports automatic synchronization with cloud storage and local services, keeping the latest vault changes up to date.
+
+By default, Nexus checks every minute for vault changes and saves them to the storage service selected on the home screen.
+
+You can also sync manually using the "SYNC" button in the lower-left corner of the main screen. If the vault has not changed, the button is disabled, as shown below.
+<img src="sincronizacao_1.webp" className="w-full max-w-[1000px] rounded-sm border border-zinc-800 mb-10"/>
+
+If the vault has changed, the "SYNC" button is enabled so you can sync your changes manually.
+<img src="sincronizacao_2.webp" className="w-full max-w-[1000px] rounded-sm border border-zinc-800 mb-10"/>
+
+# 5. Technical Information
+
+Nexus is designed to perform all operations involving sensitive data on the user's device. The master password, as well as credential encryption and decryption, are handled locally without relying on a central server.
+
+## 5.1. Vault encryption
+
+Nexus uses AES-256-GCM to encrypt vault contents. This mode prevents data from being read without the correct key and verifies its authenticity, helping detect changes or corruption in encrypted content.
+
+When a vault is created, Nexus generates a random 256-bit data encryption key (DEK). AES-256-GCM uses this key to encrypt credentials and directories.
+
+Each credential is encrypted individually, while the directory list is encrypted separately. Every encryption operation uses a random 12-byte initialization vector (IV). The output includes a 128-bit authentication tag, which AES-GCM uses to validate content during decryption.
+
+The DEK is protected by another key, the key encryption key (KEK), and stored in the vault as `encrypted_dek`. When the vault is opened, the KEK is derived again from the master password and used to decrypt the DEK. This model is known as envelope encryption.
+
+After being unlocked, the DEK remains only in the memory of the process responsible for cryptographic operations, as a non-exportable key. When the vault is closed, Nexus removes its reference to the key from memory. The master password and KEK are not stored in the vault file.
+
+## 5.2. KEK derivation
+
+The master password is not used directly to encrypt credentials. Nexus uses Argon2id to derive the KEK from the master password and a random 16-byte salt.
+
+The current derivation parameters are:
+
+- Memory: 65,536 KiB (64 MiB);
+- Iterations: 3;
+- Parallelism: 1;
+- Derived key length: 256 bits.
+
+The salt does not need to be secret and is stored in the vault file. It ensures that identical master passwords produce different keys for different vaults and makes password guessing more difficult.
+
+## 5.3. Data storage
+
+Regardless of where the vault is stored, Nexus only works with files that have already been encrypted.
+
+When cloud storage or a Git repository is used, these services receive only the encrypted vault contents.
+
+This means the services store the file but cannot access the credentials or master password.
+
+## 5.4. Checking for compromised passwords
+
+Nexus uses the free service provided by <a href="https://haveibeenpwned.com/" target="_blank">Have I Been Pwned</a> to check whether a password has appeared in known public breaches.
+
+The password is never sent directly. Nexus calculates a hash, sends only a small portion of it to the service, and compares the returned data locally on the user's device.
+
+This keeps the password protected throughout the entire check.

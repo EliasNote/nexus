@@ -6,6 +6,7 @@ import type {
   Credential,
   NoteCredential,
 } from "@/utils/vault";
+import { useTranslation } from "react-i18next";
 
 export const Note = ({
   directories,
@@ -24,6 +25,7 @@ export const Note = ({
   autoFocusId: string | null;
   setAutoFocusId: (id: string | null) => void;
 }) => {
+  const { t } = useTranslation();
   const handleChange = (
     field: keyof NoteCredential,
     value: string | string[],
@@ -40,7 +42,7 @@ export const Note = ({
         disabled={!isEdit}
         isEdit={isEdit}
         iconTop={Folder}
-        topName="DIRETÓRIOS"
+        topName={t("credentials.directories")}
         selectedDirectoriesIds={credential.directoriesIds ?? []}
         setSelectedDirectoriesIds={(ids) => handleChange("directoriesIds", ids)}
         directories={directories}
@@ -53,8 +55,8 @@ export const Note = ({
       <TextArea
         disabled={!isEdit}
         iconTop={NotepadText}
-        topName="ANOTAÇÕES"
-        placeholder="anotações"
+        topName={t("credentials.notes")}
+        placeholder={t("credentials.notesPlaceholder")}
         value={credential.notes}
         onChange={(val) => handleChange("notes", val)}
         autoFocus={autoFocusId === "notes"}

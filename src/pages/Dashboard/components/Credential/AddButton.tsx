@@ -2,12 +2,14 @@ import { Plus } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { useState, useRef, useEffect } from "react";
 import { CrendetialTypes } from "@/utils/constants";
+import { useTranslation } from "react-i18next";
 
 export const AddButton = ({
   handleStartCreate,
 }: {
   handleStartCreate: (type: "login" | "card" | "note") => void;
 }) => {
+  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -45,7 +47,13 @@ export const AddButton = ({
               >
                 <item.icon size={18} className="text-brand" />
                 <span className="text-[14px] font-bold tracking-wider">
-                  {item.label}
+                  {t(
+                    item.type === "login"
+                      ? "credentials.login"
+                      : item.type === "card"
+                        ? "credentials.card"
+                        : "credentials.note",
+                  )}
                 </span>
               </button>
             ))}
@@ -71,7 +79,7 @@ export const AddButton = ({
           >
             <Plus size={32} />
           </motion.div>
-          ADICIONAR
+          {t("dashboard.addCredential")}
         </motion.button>
       </div>
     </div>

@@ -15,6 +15,7 @@ import { useCloudStore } from "@/hooks/useCloudStore";
 import type { Directory } from "@/utils/vault";
 import { Button } from "./Button";
 import { getAllButtons, SIDEBAR_BUTTONS_IDS } from "./Buttons";
+import { useTranslation } from "react-i18next";
 
 const Sidebar = ({
   selected,
@@ -25,6 +26,7 @@ const Sidebar = ({
   setSelected: (id: number | string) => void;
   directories: Directory[];
 }) => {
+  const { t } = useTranslation();
   const { disconnect } = useStorageSync();
   const [newDirectory, setNewDirectory] = useState("");
   const [isAddDirectory, setIsAddDirectory] = useState(false);
@@ -42,6 +44,7 @@ const Sidebar = ({
     iconsSize,
     isPendingSync,
     isSaving,
+    t,
   );
 
   const { createDirectory, renameDirectory, deleteDirectory } = useVaultActions();
@@ -54,7 +57,7 @@ const Sidebar = ({
 
   const handleDeleteDirectory = async (directory: Directory) => {
     const shouldDelete = window.confirm(
-      `Excluir o diretorio "${directory.name}"? As credenciais nao serao apagadas.`,
+      t("dashboard.directoryDelete", { name: directory.name }),
     );
     if (!shouldDelete) return;
 
@@ -123,7 +126,7 @@ const Sidebar = ({
       <div className="flex flex-col gap-[10px]">
         <div className="text-primary font-medium text-[16px] flex flex-row">
           <Dot />
-          <span>FERRAMENTAS</span>
+          <span>{t("dashboard.tools")}</span>
         </div>
         <div className="flex flex-col gap-[5px]">
           {tools.map((button) => (
@@ -142,7 +145,7 @@ const Sidebar = ({
         <div className="text-primary font-medium text-[16px] flex flex-row pr-2">
           <Dot />
           <div className="flex items-center justify-between w-full">
-            <span>DIRETÓRIOS</span>
+            <span>{t("dashboard.directories")}</span>
             <motion.button
               className="cursor-pointer text-secondary hover:text-navigation-accent"
               whileHover={{ rotate: 180 }}
@@ -160,7 +163,7 @@ const Sidebar = ({
                 value={newDirectory}
                 onChange={(e) => setNewDirectory(e.target.value)}
                 className="bg-surface text-primary px-2 py-1.5 outline-none border border-line-strong focus:border-navigation-accent text-sm w-full"
-                placeholder="Novo diretório"
+                placeholder={t("dashboard.newDirectory")}
                 autoFocus
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
@@ -175,7 +178,7 @@ const Sidebar = ({
                 className="px-5 py-1.5 bg-navigation-action text-white font-medium hover:bg-navigation-action-hover transition-colors text-sm cursor-pointer"
                 onClick={onSave}
               >
-                Confirmar
+                {t("dashboard.confirm")}
               </button>
             </div>
           )}
@@ -205,12 +208,12 @@ const Sidebar = ({
             title={item.title}
             onClick={() => {
               if (footers.length - 1 === index) verifyLogout();
-              if (isPendingSync && !isSaving && item.title === "SINCRONIZAR")
+              if (isPendingSync && !isSaving && item.id === "sync")
                 saveNow();
             }}
             setSelected={setSelected}
             icon={item.icon}
-            isSyncButton={item.title === "SINCRONIZAR"}
+            isSyncButton={item.id === "sync"}
             isSyncButtonAllowed={isPendingSync && !isSaving}
           />
         ))}
@@ -264,25 +267,24 @@ const Sidebar = ({
                       )}
                       <span className="text-primary font-medium">
                         {syncSuccess
-                          ? "Sincronizado com sucesso!"
-                          : "Sincronizando..."}
+                          ? t("dashboard.syncSuccess")
+                          : t("dashboard.syncing")}
                       </span>
                     </div>
                     <p className="text-xs text-muted text-center">
                       {syncSuccess
-                        ? "Preparando para sair..."
-                        : "Salvando suas alterações"}
+                        ? t("dashboard.preparingToExit")
+                        : t("dashboard.savingChanges")}
                     </p>
                   </motion.div>
                 ) : (
                   <>
                     <div className="flex flex-col gap-1">
                       <h2 className="text-primary font-semibold text-base">
-                        Sincronizar antes de sair?
+                        {t("dashboard.syncBeforeExit")}
                       </h2>
                       <p className="text-sm text-muted">
-                        Você possui alterações pendentes que não foram
-                        sincronizadas.
+                        {t("dashboard.pendingChanges")}
                       </p>
                     </div>
 
@@ -292,7 +294,7 @@ const Sidebar = ({
                         onClick={handleLogout}
                         disabled={isSyncing}
                       >
-                        Sincronizar e Sair
+                        {t("dashboard.syncAndExit")}
                       </motion.button>
 
                       <motion.button
@@ -300,7 +302,7 @@ const Sidebar = ({
                         onClick={handleLogoutWithoutSync}
                         disabled={isSyncing}
                       >
-                        Sair sem salvar
+                        {t("dashboard.exitWithoutSaving")}
                       </motion.button>
 
                       <button
@@ -308,7 +310,7 @@ const Sidebar = ({
                         onClick={() => setIsLogoutPending(false)}
                         disabled={isSyncing}
                       >
-                        Cancelar
+                        {t("dashboard.cancel")}
                       </button>
                     </div>
                   </>

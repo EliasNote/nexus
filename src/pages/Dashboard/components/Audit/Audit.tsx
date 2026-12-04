@@ -13,12 +13,14 @@ import { useEffect, useState } from "react";
 import { logger } from "@/utils/logger";
 import { AuditCredential } from "./components/AuditCredential";
 import { getReusedColorClass } from "@/utils/utils";
+import { useTranslation } from "react-i18next";
 
 export const Audit = ({
   onChangeCredential,
 }: {
   onChangeCredential: (credentialId: string) => void;
 }) => {
+  const { t } = useTranslation();
   const vault = useCloudStore((state) => state.vault);
   const summaryCredentials = useCloudStore((state) => state.summaryVault?.credentials);
   const summaryVault = useCloudStore((state) => state.summaryVault);
@@ -29,9 +31,8 @@ export const Audit = ({
   const auditTypesData: AuditType[] = [
     {
       id: "compromised",
-      name: "VAZAMENTOS",
-      phrase:
-        "Estas senhas foram encontradas em vazamentos de dados públicos conhecidos. Altere-as imediatamente.",
+      name: t("audit.compromised"),
+      phrase: t("audit.compromisedDescription"),
       icon: Database,
       total:
         summaryCredentials?.filter((credential) => credential.auditInfo?.isCompromised)
@@ -39,17 +40,16 @@ export const Audit = ({
     },
     {
       id: "weak",
-      name: "FRACAS",
-      phrase: "Senhas fracas devem ser substituídas por senhas mais fortes.",
+      name: t("audit.weak"),
+      phrase: t("audit.weakDescription"),
       icon: TriangleAlert,
       total:
         summaryCredentials?.filter((credential) => credential.auditInfo?.isWeak)?.length ?? 0,
     },
     {
       id: "reused",
-      name: "REUTILIZADAS",
-      phrase:
-        "O uso da mesma senha em múltiplos serviços aumenta o risco de efeito dominó em caso de vazamento.",
+      name: t("audit.reused"),
+      phrase: t("audit.reusedDescription"),
       icon: Files,
       total:
         summaryCredentials?.filter((credential) => credential.auditInfo?.reusedsIds?.length)?.length ??
@@ -57,9 +57,8 @@ export const Audit = ({
     },
     {
       id: "renewal",
-      name: "RENOVAÇÃO",
-      phrase:
-        "É recomendado que senhas que não são alteradas há mais de 90 dias sejam renovadas preventivamente.",
+      name: t("audit.renewal"),
+      phrase: t("audit.renewalDescription"),
       icon: Clock,
       total:
         summaryCredentials?.filter((credential) => credential.auditInfo?.isRenewal)?.length ??
@@ -111,7 +110,7 @@ export const Audit = ({
       setSummaryVault(updatedSummary);
     } catch (error) {
       logger.error("Falha ao verificar senhas vazadas", error);
-      setCheckError("Não foi possível verificar as senhas agora.");
+      setCheckError(t("audit.checkError"));
     } finally {
       setIsChecking(false);
     }
@@ -135,7 +134,7 @@ export const Audit = ({
             <div className="flex gap-1 items-center justify-center">
               <Shield size={32} className="text-brand" />
               <h2 className="text-[24px] text-primary font-bold">
-                AUDITORIA DE SEGURANÇA
+                {t("audit.title")}
               </h2>
             </div>
           </div>
@@ -153,7 +152,7 @@ export const Audit = ({
         </div>
         <div className="flex flex-col justify-start gap-3 w-full">
           <div className="flex flex-row border-l-4 border-brand text-primary font-bold pl-2 text-[18px]">
-            TODOS OS ITENS
+            {t("dashboard.allItems")}
           </div>
           <div
             className={`flex flex-row items-center p-2 gap-2 border text-[12px] ${colorClasses[selectedOptionId].border20} ${colorClasses[selectedOptionId].bg05} ${colorClasses[selectedOptionId].text}`}

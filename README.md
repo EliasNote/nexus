@@ -43,6 +43,7 @@ O projeto conta com versões para **Web** (com sincronização via Google Drive)
 - ⚙️ **Gerador de Senhas Personalizável:** Ferramenta avançada para criação de senhas fortes com regras granulares (comprimento, inclusão/exclusão de caracteres, símbolos, etc.).
 - 📁 **Gestão por Diretórios:** Organização das credenciais em pastas/diretórios customizáveis.
 - ⏱️ **Salvamento Automático Configurável:** Intervalos customizáveis de autosave para garantir que suas alterações não se percam.
+- 🌐 **Interface multilíngue:** Disponível em português e inglês, com seleção de idioma na tela inicial e nas configurações.
 
 ---
 
@@ -106,6 +107,7 @@ npm run tauri dev
     ├── config/            # Gerenciamento de configurações locais (Tauri Store)
     ├── desktop/           # Barra de título customizada para aplicações desktop
     ├── hooks/             # Providers de armazenamento (Git, Google Drive, Local) e Stores (Zustand)
+    ├── i18n/              # Traduções da interface (pt-BR e en-US)
     ├── pages/             # Telas principais (Home, Dashboard, Manual)
     │   ├── Dashboard/     # Gestão de credenciais, Auditoria, Gerador e Configurações
     │   ├── Home/          # Tela de boas-vindas e seleção de provedores
@@ -114,6 +116,8 @@ npm run tauri dev
     ├── App.tsx            # Roteamento principal
     └── main.tsx           # Ponto de entrada da aplicação
 ```
+
+Os textos da interface usam `i18next` e `react-i18next`. Ao adicionar ou alterar um texto traduzível, mantenha as chaves correspondentes em `src/i18n/locales/pt-BR.json` e `src/i18n/locales/en-US.json`.
 
 ---
 

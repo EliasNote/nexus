@@ -1,7 +1,9 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Minus, Square, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 export function TitleBar() {
+  const { t } = useTranslation();
   const appWindow = getCurrentWindow();
   return (
     <header
@@ -32,7 +34,7 @@ export function TitleBar() {
         <button
           onClick={() => appWindow.minimize()}
           className="flex w-12 items-center justify-center text-muted hover:bg-surface-raised hover:text-primary"
-          aria-label="Minimizar"
+          aria-label={t("window.minimize")}
         >
           <Minus size={16} />
         </button>
@@ -40,7 +42,7 @@ export function TitleBar() {
         <button
           onClick={() => appWindow.toggleMaximize()}
           className="flex w-12 items-center justify-center text-muted hover:bg-surface-raised hover:text-primary"
-          aria-label="Maximizar"
+          aria-label={t("window.maximize")}
         >
           <Square size={13} />
         </button>
@@ -48,7 +50,7 @@ export function TitleBar() {
         <button
           onClick={() => appWindow.close()}
           className="flex w-12 items-center justify-center text-muted hover:bg-red-600 hover:text-white"
-          aria-label="Fechar"
+          aria-label={t("window.close")}
         >
           <X size={17} />
         </button>

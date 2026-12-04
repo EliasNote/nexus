@@ -5,25 +5,21 @@ import type { CloudOption } from "@/utils/types";
 export interface CredentialMenuOption {
   type: CredentialType;
   icon: LucideIcon;
-  label: string;
 }
 
 export const LOGIN_TYPE: CredentialMenuOption = {
   type: CREDENTIAL_TYPES.LOGIN,
   icon: Globe,
-  label: "LOGIN",
 };
 
 export const CARD_TYPE: CredentialMenuOption = {
   type: CREDENTIAL_TYPES.CARD,
   icon: CreditCard,
-  label: "CARTÃO",
 };
 
 export const NOTE_TYPE: CredentialMenuOption = {
   type: CREDENTIAL_TYPES.NOTE,
   icon: FileText,
-  label: "ANOTAÇÃO",
 };
 
 export const CrendetialTypes = {
@@ -31,21 +27,6 @@ export const CrendetialTypes = {
   card: CARD_TYPE,
   note: NOTE_TYPE,
 };
-
-export const MONTH_OPTIONS = [
-  "01 - Janeiro",
-  "02 - Fevereiro",
-  "03 - Março",
-  "04 - Abril",
-  "05 - Maio",
-  "06 - Junho",
-  "07 - Julho",
-  "08 - Agosto",
-  "09 - Setembro",
-  "10 - Outubro",
-  "11 - Novembro",
-  "12 - Dezembro",
-];
 
 export const CLOUD_OPTIONS: CloudOption[] = [
   {
@@ -96,18 +77,14 @@ export const REUSED_GROUP_COLORS = [
 export const AUTO_SAVE_INTERVAL_OPTIONS = [
   {
     value: 30000,
-    title: "30 segundos",
   },
   {
     value: 60000,
-    title: "1 minuto",
   },
   {
     value: 300000,
-    title: "5 minutos",
   },
   {
     value: 600000,
-    title: "10 minutos",
   }
 ];
