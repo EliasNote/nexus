@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+env:
+  VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+
 jobs:
   test:
     name: Testes e validação
@@ -22,6 +25,13 @@ jobs:
         with:
           node-version: "22"
           cache: "npm"
+
+      - name: Validar configuração Google OAuth
+        run: |
+          if [ -z "$VITE_GOOGLE_CLIENT_ID" ]; then
+            echo "::error::Defina VITE_GOOGLE_CLIENT_ID nas variáveis do repositório antes de publicar uma release."
+            exit 1
+          fi
 
       - name: Validar versão da tag
         env:
