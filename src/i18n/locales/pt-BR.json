@@ -210,6 +210,6 @@
   },
   "startup": {
     "configMissing": "Configuração ausente",
-    "configureGoogleClient": "Defina VITE_GOOGLE_CLIENT_ID em um arquivo .env.local e reinicie o aplicativo."
+    "configureGoogleClient": "O aplicativo foi compilado sem VITE_GOOGLE_CLIENT_ID. Configure essa variável no ambiente de build e gere o aplicativo novamente. Em desenvolvimento, defina-a em .env.local e reinicie o aplicativo."
   }
 }

@@ -21,6 +21,8 @@ npm ci
 
 To use Google Drive integration during development, set `VITE_GOOGLE_CLIENT_ID` in a local `.env` file. Do not commit this file.
 
+To publish GitHub Releases, configure `VITE_GOOGLE_CLIENT_ID` as a repository Actions variable under **Settings → Secrets and variables → Actions → Variables**. It is a public OAuth client identifier, not a client secret; never expose a Google OAuth client secret through a `VITE_` variable.
+
 ## Validate your changes
 
 Run the tests, build, and linter before opening a pull request:

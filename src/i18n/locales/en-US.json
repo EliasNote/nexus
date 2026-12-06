@@ -210,6 +210,6 @@
   },
   "startup": {
     "configMissing": "Missing configuration",
-    "configureGoogleClient": "Set VITE_GOOGLE_CLIENT_ID in a .env.local file and restart the application."
+    "configureGoogleClient": "The application was built without VITE_GOOGLE_CLIENT_ID. Set this variable in the build environment and rebuild the application. During development, set it in .env.local and restart the application."
   }
 }
