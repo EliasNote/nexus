@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "tauri": "WEBKIT_DISABLE_COMPOSITING_MODE=0 tauri",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build"
+    "tauri:build": "tauri build",
+    "tauri:version": "node scripts/set-tauri-version.mjs"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.2.8",
