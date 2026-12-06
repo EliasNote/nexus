@@ -200,7 +200,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG_NAME" release-assets/* \
+          mapfile -d '' ASSETS < <(find release-assets -type f -print0)
+          if [ "${#ASSETS[@]}" -eq 0 ]; then
+            echo "Nenhum instalador foi encontrado." >&2
+            exit 1
+          fi
+
+          if ! gh release view "$TAG_NAME" --repo EliasNote/nexus >/dev/null 2>&1; then
+            gh release create "$TAG_NAME" \
+              --repo EliasNote/nexus \
+              --title "$TAG_NAME" \
+              --generate-notes
+          fi
+
+          gh release upload "$TAG_NAME" "${ASSETS[@]}" \
             --repo EliasNote/nexus \
-            --title "$TAG_NAME" \
-            --generate-notes
+            --clobber
