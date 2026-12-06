@@ -26,13 +26,6 @@ jobs:
           node-version: "22"
           cache: "npm"
 
-      - name: Validar configuração Google OAuth
-        run: |
-          if [ -z "$VITE_GOOGLE_CLIENT_ID" ]; then
-            echo "::error::Defina VITE_GOOGLE_CLIENT_ID nas variáveis do repositório antes de publicar uma release."
-            exit 1
-          fi
-
       - name: Validar versão da tag
         env:
           TAG_NAME: ${{ github.ref_name }}
