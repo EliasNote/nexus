@@ -29,23 +29,6 @@ The project has **Web** (with Google Drive sync) and **Desktop** (with local sto
 
 ## ✨ Key Features
 
-<<<<<<< Updated upstream
-- 🔒 **Descentralização e Privacidade:** Seus dados confidenciais nunca passam por servidores centrais. O cofre é totalmente criptografado localmente.
-- 🛡️ **Criptografia de Envelope (AES-256-GCM & Argon2id):** Suas credenciais são protegidas por uma Chave de Criptografia de Dados (DEK), que por sua vez é blindada por uma Chave de Criptografia de Chave (KEK) derivada da sua senha mestra através do Argon2id.
-- 🔄 **Múltiplos Provedores de Armazenamento:**
-  - **Local:** Salvamento direto no sistema de arquivos do computador (versão Desktop).
-  - **Git:** Sincronização automatizada via repositórios do GitHub (versão Desktop).
-  - **Google Drive:** Integração segura utilizando o espaço `appDataFolder` (versão Web).
-- 🔍 **Auditoria de Segurança:** Módulo integrado para análise do cofre identificando:
-  - Senhas vazadas (consultadas de forma segura via API do _Have I Been Pwned_ utilizando _k-anonymity_).
-  - Senhas fracas (avaliadas via `zxcvbn`).
-  - Senhas reutilizadas.
-  - Alertas de renovação preventiva (senhas com mais de 90 dias).
-- ⚙️ **Gerador de Senhas Personalizável:** Ferramenta avançada para criação de senhas fortes com regras granulares (comprimento, inclusão/exclusão de caracteres, símbolos, etc.).
-- 📁 **Gestão por Diretórios:** Organização das credenciais em pastas/diretórios customizáveis.
-- ⏱️ **Salvamento Automático Configurável:** Intervalos customizáveis de autosave para garantir que suas alterações não se percam.
-- 🌐 **Interface multilíngue:** Disponível em português e inglês, com seleção de idioma na tela inicial e nas configurações.
-=======
 - 🔒 **Decentralization and Privacy:** Your confidential data never passes through central servers. The vault is encrypted entirely on your device.
 - 🛡️ **Envelope Encryption (AES-256-GCM & Argon2id):** Your credentials are protected by a Data Encryption Key (DEK), which is itself protected by a Key Encryption Key (KEK) derived from your master password using Argon2id.
 - 🔄 **Multiple Storage Providers:**
@@ -60,7 +43,6 @@ The project has **Web** (with Google Drive sync) and **Desktop** (with local sto
 - ⚙️ **Customizable Password Generator:** Create strong passwords with granular options, including length and character or symbol inclusion and exclusion.
 - 📁 **Folder Organization:** Organize credentials into customizable folders.
 - ⏱️ **Configurable Autosave:** Set autosave intervals to help ensure your changes are not lost.
->>>>>>> Stashed changes
 
 ---
 
@@ -120,20 +102,6 @@ npm run tauri dev
 ```text
 ├── public/                # Static assets and tutorial images
 └── src/
-<<<<<<< Updated upstream
-    ├── components/        # Componentes globais (Loading, Rotas protegidas)
-    ├── config/            # Gerenciamento de configurações locais (Tauri Store)
-    ├── desktop/           # Barra de título customizada para aplicações desktop
-    ├── hooks/             # Providers de armazenamento (Git, Google Drive, Local) e Stores (Zustand)
-    ├── i18n/              # Traduções da interface (pt-BR e en-US)
-    ├── pages/             # Telas principais (Home, Dashboard, Manual)
-    │   ├── Dashboard/     # Gestão de credenciais, Auditoria, Gerador e Configurações
-    │   ├── Home/          # Tela de boas-vindas e seleção de provedores
-    │   └── Manual/        # Documentação interna baseada em MDX
-    ├── utils/             # Constantes, tipos globais e Web Worker de criptografia
-    ├── App.tsx            # Roteamento principal
-    └── main.tsx           # Ponto de entrada da aplicação
-=======
     ├── components/        # Global components (loading, protected routes)
     ├── config/            # Local settings management (Tauri Store)
     ├── desktop/           # Custom title bar for desktop applications
@@ -145,10 +113,7 @@ npm run tauri dev
     ├── utils/             # Constants, global types, and cryptography Web Worker
     ├── App.tsx            # Main routing
     └── main.tsx           # Application entry point
->>>>>>> Stashed changes
 ```
-
-Os textos da interface usam `i18next` e `react-i18next`. Ao adicionar ou alterar um texto traduzível, mantenha as chaves correspondentes em `src/i18n/locales/pt-BR.json` e `src/i18n/locales/en-US.json`.
 
 ---
 
