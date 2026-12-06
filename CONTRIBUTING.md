@@ -43,6 +43,7 @@ Add or update tests when changing behavior. Update the in-app manual if a change
 
 - Create a branch from `main` and keep each pull request focused on one change.
 - Describe the problem and solution, including steps to reproduce or verify the change where relevant.
+- If the pull request fixes an issue, add `Closes #<issue-number>` to its description so GitHub closes the issue when the pull request is merged into the default branch. If it is only related, link the issue without a closing keyword.
 - List the validation commands you ran and their results.
 - For visual changes, include before-and-after screenshots when useful.
 - Do not include generated files, installed dependencies, credentials, or personal data.
