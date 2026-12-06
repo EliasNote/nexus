@@ -201,5 +201,6 @@ jobs:
           TAG_NAME: ${{ github.ref_name }}
         run: |
           gh release create "$TAG_NAME" release-assets/* \
+            --repo EliasNote/nexus \
             --title "$TAG_NAME" \
             --generate-notes
