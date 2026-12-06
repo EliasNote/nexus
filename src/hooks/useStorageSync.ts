@@ -5,12 +5,13 @@ import { useGoogleDrive } from "./providers/google/useGoogleDrive";
 import { useLocalFile } from "./providers/local/useLocalFile";
 import type { StorageProvider, VaultStorage } from "./types";
 import { useGitRepository } from "./providers/git/useGitRepository";
+import { isTauri } from "@tauri-apps/api/core";
 
 export const useStorageSync = () => {
   const provider = useCloudStore((state) => state.activeProvider);
   const setProvider = useCloudStore((state) => state.setActiveProvider);
 
-  const googleStorage = useGoogleDrive();
+  const googleStorage = isTauri() ? null : useGoogleDrive();
   const localStorage = useLocalFile();
   const gitStorage = useGitRepository();
 
@@ -31,8 +32,8 @@ export const useStorageSync = () => {
 
   const connect = useCallback(
     async (targetProvider: StorageProvider): Promise<boolean> => {
-      if (targetProvider === "google") {
-        const result = await googleStorage.session.connect();
+      if (targetProvider === "google" && isTauri()) {
+        const result = await googleStorage!.session.connect();
 
         if (!result) {
           return false;
@@ -66,16 +67,16 @@ export const useStorageSync = () => {
   );
 
   const refresh = useCallback(async () => {
-    if (provider !== "google") {
+    if (provider !== "google" && !isTauri()) {
       return null;
     }
 
-    return googleStorage.session.refresh();
+    return googleStorage!.session.refresh();
   }, [provider, googleStorage]);
 
   const disconnect = useCallback(() => {
-    if (provider === "google") {
-      googleStorage.session.disconnect();
+    if (provider === "google" && !isTauri()) {
+      googleStorage!.session.disconnect();
     }
     useCloudStore.getState().clearSession();
   }, [provider, googleStorage]);
