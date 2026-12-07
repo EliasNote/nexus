@@ -21,16 +21,6 @@ npm ci
 
 To use Google Drive integration during development, set `VITE_GOOGLE_CLIENT_ID` in a local `.env` file. Do not commit this file.
 
-GitHub desktop releases do not require `VITE_GOOGLE_CLIENT_ID`. Configure it only when building the web version with Google Drive integration.
-
-Before creating a release, update the Tauri and Cargo versions together:
-
-```bash
-npm run tauri:version -- 0.1.1
-```
-
-Commit and merge the version change to `main`, then create and push the matching tag (for example, `v0.1.1`). The release workflow checks that the tag matches `src-tauri/tauri.conf.json`.
-
 ## Validate your changes
 
 Run the tests, build, and linter before opening a pull request:
