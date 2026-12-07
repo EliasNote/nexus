@@ -63,9 +63,8 @@ export const uint8ArrayToBase64 = (bytes: Uint8Array): string => {
   return btoa(binary);
 };
 
-const verifyCompromised = async (password: string): Promise<boolean> => {
+const verifyCompromised = async (hash: string): Promise<boolean | null> => {
   try {
-    const hash = sha1(password).toUpperCase();
     const prefix = hash.slice(0, 5);
     const suffix = hash.slice(5);
 
@@ -74,17 +73,25 @@ const verifyCompromised = async (password: string): Promise<boolean> => {
 
     const res = await fetch(
       `https://api.pwnedpasswords.com/range/${prefix}`,
-      { signal: controller.signal }
+      {
+        signal: controller.signal,
+        headers: {
+          "Add-Padding": "true",
+        },
+      }
     );
     clearTimeout(timeoutId);
 
-    if (!res.ok) return false;
+    if (!res.ok) return null;
 
     const compromisedPasswords = await res.text();
-    return compromisedPasswords.includes(suffix);
+    return compromisedPasswords.split("\n").some((line) => {
+      const [hashSuffix, count] = line.trim().split(":");
+      return hashSuffix === suffix && Number(count) > 0;
+    });
   } catch (err) {
     logger.warn("Não foi possível checar vazamento online (offline ou timeout):", err);
-    return false;
+    return null;
   }
 };
 
@@ -159,8 +166,8 @@ const getSingleCredential = async (encryptedCredential: EncryptedData): Promise<
 };
 
 const cryptoService = {
-  async verifyCompromised(password: string): Promise<boolean> {
-    return await verifyCompromised(password);
+  async verifyCompromised(password: string): Promise<boolean | null> {
+    return await verifyCompromised(sha1(password).toUpperCase());
   },
 
   verifyWeak(password: string): boolean {
@@ -402,7 +409,7 @@ const cryptoService = {
       return {
         ...c,
         auditInfo: {
-          isCompromised: c.auditInfo?.isCompromised ?? false,
+          isCompromised: c.auditInfo?.isCompromised ?? null,
           isWeak: c.auditInfo?.isWeak ?? false,
           reusedsIds,
           isRenewal,
@@ -433,36 +440,54 @@ const cryptoService = {
       ),
     );
 
-    const credentialsData: CredentialSummary[] = await Promise.all(
-      credentials.map(async (c) => {
-        let auditInfo = null;
+    const passwordsHashes = new Map<string, string>();
 
-        const password = c.password;
+    credentials.forEach((c) => {
+      if (c.type === "login" && c.password && !c.isDeleted) {
+        passwordsHashes.set(c.id, sha1(c.password).toUpperCase());
+      }
+    });
 
-        if (password && c.type === "login") {
-          auditInfo = {
-            isCompromised: await verifyCompromised(password),
-            isWeak: verifyWeak(password),
-            reusedsIds: verifyReused(c.id, password, credentials),
-            isRenewal: verifyReneval(new Date(c.lastPasswordChange!)),
-          }
-        }
+    const passwordsHashesSet = new Set<string>(passwordsHashes.values());
 
-        const credentialData: CredentialSummary = {
-          id: c.id,
-          type: c.type,
-          title: c.title,
-          username: c.type === "login" ? c.username : null,
-          holderName: c.type === "card" ? c.holderName : null,
-          name: c.type === "note" ? c.name : null,
-          auditInfo: auditInfo,
-          directoriesIds: c.directoriesIds,
-          isFavorite: c.isFavorite,
-          isDeleted: c.isDeleted,
-        };
-        return credentialData;
-      }),
+    const compromisedResults = new Map(
+      await Promise.all(
+        Array.from(passwordsHashesSet, async (hash) => [
+          hash,
+          await verifyCompromised(hash),
+        ] as const)
+      )
     );
+
+    const credentialsData: CredentialSummary[] = credentials.map((c) => {
+      let auditInfo = null;
+
+      const password = c.password;
+
+      if (password && c.type === "login") {
+        auditInfo = {
+          isCompromised: compromisedResults.get(passwordsHashes.get(c.id)!),
+          isWeak: verifyWeak(password),
+          reusedsIds: verifyReused(c.id, password, credentials),
+          isRenewal: c.lastPasswordChange ? verifyReneval(new Date(c.lastPasswordChange)) : false,
+        }
+      }
+
+      const credentialData: CredentialSummary = {
+        id: c.id,
+        type: c.type,
+        title: c.title,
+        username: c.type === "login" ? c.username : null,
+        holderName: c.type === "card" ? c.holderName : null,
+        name: c.type === "note" ? c.name : null,
+        auditInfo: auditInfo,
+        directoriesIds: c.directoriesIds,
+        isFavorite: c.isFavorite,
+        isDeleted: c.isDeleted,
+      };
+      
+      return credentialData;
+    });
 
     return { autoSaveInterval: vault.autoSaveInterval, directories: directoriesData, credentials: credentialsData };
   },
