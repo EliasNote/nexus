@@ -32,12 +32,12 @@ export const useStorageSync = () => {
 
   const connect = useCallback(
     async (targetProvider: StorageProvider): Promise<boolean> => {
-      if (targetProvider === "google" && isTauri()) {
-        const result = await googleStorage!.session.connect();
+      if (targetProvider === "google") {
+        if (isTauri() || !googleStorage) return false;
 
-        if (!result) {
-          return false;
-        }
+        const result = await googleStorage.session.connect();
+
+        if (!result) return false;
 
         setProvider(targetProvider);
         return true;
@@ -52,6 +52,10 @@ export const useStorageSync = () => {
 
         setProvider(targetProvider);
         return true;
+      }
+
+      if (targetProvider === "ssh") {
+        const isRepository = await gitStorage.isRepo?.();
       }
 
       const { vaultPath } = useCloudStore.getState();

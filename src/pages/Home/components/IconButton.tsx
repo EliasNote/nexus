@@ -3,10 +3,11 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { useStorageSync } from "@/hooks/useStorageSync";
 import type { StorageProvider } from "@/hooks/types";
 import { useCloudStore } from "@/hooks/useCloudStore";
-import { GitSteps } from "./GitSteps";
+import { GitSteps } from "./Git/GitSteps";
 import { saveSettings } from "@/config/settingsStore";
 import { logger } from "@/utils/logger";
 import { useTranslation } from "react-i18next";
+import { SshSteps } from "./Ssh/SshStepts";
 
 export const IconButton = ({
   id,
@@ -22,8 +23,9 @@ export const IconButton = ({
   const { t } = useTranslation();
   const { connect } = useStorageSync();
 
-  const [openGitSteps, setOpenGitSteps] =
-    useState(false);
+  const [openGitSteps, setOpenGitSteps] = useState(false);
+  const [openSshSteps, setOpenSshSteps] = useState(false);
+
   const activeProvider = useCloudStore(
     (state) => state.activeProvider,
   );
@@ -55,6 +57,11 @@ export const IconButton = ({
             logger.info("Conectado ao armazenamento local");
           }
 
+          return;
+        }
+
+        case "ssh": {
+          setOpenSshSteps(true);
           return;
         }
 
@@ -130,6 +137,11 @@ export const IconButton = ({
       {openGitSteps && (
         <GitSteps
           onClose={() => setOpenGitSteps(false)}
+        />
+      )}
+      {openSshSteps && (
+        <SshSteps
+          onClose={() => setOpenSshSteps(false)}
         />
       )}
     </>

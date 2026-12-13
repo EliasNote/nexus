@@ -222,12 +222,6 @@ export const Home = () => {
                     return null;
                   }
 
-                  const cloudOptionText = option.id === "local"
-                    ? { title: t("cloud.local.title"), subtitle: t("cloud.local.subtitle") }
-                    : option.id === "git"
-                      ? { title: t("cloud.git.title"), subtitle: t("cloud.git.subtitle") }
-                      : { title: t("cloud.google.title"), subtitle: t("cloud.google.subtitle") };
-
                   return (
                     <IconButton
                       id={option.id}
@@ -240,8 +234,8 @@ export const Home = () => {
                           className="text-muted"
                         />
                       }
-                      title={cloudOptionText.title}
-                      subtitle={cloudOptionText.subtitle}
+                      title={t(option.titleKey)}
+                      subtitle={t(option.subtitleKey)}
                     />
                   );
                 })}

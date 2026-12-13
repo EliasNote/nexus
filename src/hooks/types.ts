@@ -7,6 +7,7 @@ import type {
 export type StorageProvider =
   | "google"
   | "local"
+  | "ssh"
   | "git"
   | null;
 

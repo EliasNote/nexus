@@ -40,6 +40,10 @@
       "title": "GIT",
       "subtitle": "Use a Git vault"
     },
+    "ssh": {
+      "title": "SSH",
+      "subtitle": "Use a vault via SSH"
+    },
     "google": {
       "title": "GOOGLE DRIVE",
       "subtitle": "Use a Google Drive vault"
@@ -213,3 +217,5 @@
     "configureGoogleClient": "The application was built without VITE_GOOGLE_CLIENT_ID. Set this variable in the build environment and rebuild the application. During development, set it in .env.local and restart the application."
   }
 }
+
+// FAZER AS TRADUÇÕES DE INGLÊS PARA AS ALTERAÇÕES APÓS O SSH

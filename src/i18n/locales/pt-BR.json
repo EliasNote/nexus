@@ -40,6 +40,10 @@
       "title": "GIT",
       "subtitle": "Usar cofre do Git"
     },
+    "ssh": {
+      "title": "SSH",
+      "subtitle": "Usar cofre via SSH"
+    },
     "google": {
       "title": "GOOGLE DRIVE",
       "subtitle": "Usar cofre do Google Drive"
@@ -62,6 +66,24 @@
     "enterUrlError": "Informe o link do repositório do GitHub.",
     "validateError": "Não foi possível validar o repositório Git.",
     "configureError": "Não foi possível configurar o repositório."
+  },
+  "ssh": {
+    "title": "Conexão via SSH",
+    "close": "Fechar",
+    "host": "000.000.0.00",
+    "username": "Usuário",
+    "password": "Senha",
+    "path": "/home/usuario/repositorio.git",
+    "privateKeyPath": "/home/usuario/.ssh/id_rsa",
+    "notRepository": "Essa pasta ainda não é um repositório Git. Crie um repositório no GitHub e cole o link abaixo.",
+    "repositoryUrl": "https://github.com/usuario/repositorio.git",
+    "configure": "Conectar",
+    "connected": "Conectado",
+    "tryAgain": "Tentar novamente",
+    "errorFields": "Preencha todos os campos obrigatórios.",
+    "errorConnection": "Não foi possível conectar ao repositório via SSH.",
+    "loading": "Conectando...",
+    "success": "Conexão bem-sucedida."
   },
   "dashboard": {
     "allItems": "TODOS OS ITENS",

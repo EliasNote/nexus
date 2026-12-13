@@ -51,8 +51,8 @@ export interface GoogleAuthProvider {
 
 export type CloudOption = {
   id: Exclude<StorageProvider, null>;
-  title: string;
-  subtitle: string;
+  titleKey: `cloud.${Exclude<StorageProvider, null>}.title`;
+  subtitleKey: `cloud.${Exclude<StorageProvider, null>}.subtitle`;
   type: Array<"web" | "desktop">;
   icon: typeof HardDrive;
 };

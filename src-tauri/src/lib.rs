@@ -1,4 +1,7 @@
+mod commands;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+
 pub fn run() {
     use std::path::Path;
 
@@ -20,6 +23,12 @@ pub fn run() {
         .plugin(tauri_plugin_persisted_scope::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .invoke_handler(tauri::generate_handler![
+            connect_ssh,
+            ssh_read_file,
+            ssh_write_file,
+            disconnect_ssh
+        ])
         .setup(|app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
