@@ -1,4 +1,5 @@
 mod commands;
+use commands::ssh::{connect_ssh, disconnect_ssh, ssh_read_file, ssh_write_file};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 
@@ -29,6 +30,7 @@ pub fn run() {
             ssh_write_file,
             disconnect_ssh
         ])
+        .manage(commands::ssh::SshState::default())
         .setup(|app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(

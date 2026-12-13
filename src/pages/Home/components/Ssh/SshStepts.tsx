@@ -7,10 +7,10 @@ import {
   Loader2,
   X,
 } from "lucide-react";
-import { useGitRepository } from "@/hooks/providers/git/useGitRepository";
 import { useStorageSync } from "@/hooks/useStorageSync";
 import { useCloudStore } from "@/hooks/useCloudStore";
 import { useTranslation } from "react-i18next";
+import { initialize } from "@/hooks/providers/ssh/sshSync";
 
 type Step =
   | "github"
@@ -36,26 +36,18 @@ export const SshSteps = ({
   const [privateKeyPath, setPrivateKeyPath] = useState("");
   const [showOptional, setShowOptional] = useState(false);
 
-  const gitRepository = useGitRepository();
-  const { connect } = useStorageSync(); // Fazer o connect para ssh
-
   const connectSSH = async () => {
-    if (!host || !username || !path) {
-      setError(t("ssh.errorFields"));
-      setStep("error");
-      return;
-    }
-
     try {
       setStep("loading");
 
-      const result = await invoke("connect_ssh", {
+      await initialize({
         host,
         username,
-        caminho: path,
-        password: password.trim() || null,
-        privateKeyPath: privateKeyPath.trim() || null,
+        path,
+        password: password || undefined,
+        privateKeyPath: privateKeyPath || undefined,
       });
+
     } catch (error) {
       console.error("Error connecting via SSH:", error);
       setError(t("ssh.errorConnection"));
@@ -169,7 +161,6 @@ export const SshSteps = ({
             {step !== "loading" && step !== "success" && (
                 <button
                 onClick={connectSSH}
-                disabled={gitRepository.isLoading}
                 className="home-primary-action w-full cursor-pointer bg-brand px-4 py-3 text-sm font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                 {t("ssh.configure")}

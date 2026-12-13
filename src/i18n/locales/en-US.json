@@ -67,6 +67,29 @@
     "validateError": "Could not validate the Git repository.",
     "configureError": "Could not configure the repository."
   },
+  "ssh": {
+    "title": "SSH connection",
+    "close": "Close",
+    "host": "000.000.0.00",
+    "username": "Username",
+    "password": "Password",
+    "path": "/home/user/vault.json",
+    "privateKeyPath": "/home/user/.ssh/id_rsa",
+    "notRepository": "This folder is not a Git repository yet. Create a repository on GitHub and paste its link below.",
+    "repositoryUrl": "https://github.com/username/repository.git",
+    "configure": "Connect",
+    "connected": "Connected",
+    "tryAgain": "Try again",
+    "errorFields": "Fill in all required fields.",
+    "errorConnection": "Could not connect via SSH.",
+    "loading": "Connecting...",
+    "success": "Connection successful.",
+    "optionalAuth": "Optional authentication",
+    "optionalHint": "Leave blank to use the system default SSH key."
+  },
+  "common": {
+    "optional": "Optional"
+  },
   "dashboard": {
     "allItems": "ALL ITEMS",
     "favorites": "FAVORITES",
@@ -217,5 +240,3 @@
     "configureGoogleClient": "The application was built without VITE_GOOGLE_CLIENT_ID. Set this variable in the build environment and rebuild the application. During development, set it in .env.local and restart the application."
   }
 }
-
-// FAZER AS TRADUÇÕES DE INGLÊS PARA AS ALTERAÇÕES APÓS O SSH

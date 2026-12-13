@@ -72,9 +72,138 @@ async function parseGoogleError(response: Response): Promise<Error> {
   return new Error(detailMessage || `Erro na comunicação com o Google Drive (Status: ${status}).`);
 }
 
-export function useGoogleDrive(): VaultStorage & {
-  session: AuthSession;
-} {
+async function handleApiError(response: Response): Promise<never> {
+  const error = await parseGoogleError(response);
+  if (response.status === 401 || response.status === 403) {
+    useCloudStore.getState().clearSession();
+  }
+  throw error;
+}
+
+async function findVaultFileId(accessToken: string): Promise<string | null> {
+  const query = encodeURIComponent(
+    `name = '${VAULT_FILE_NAME}' and trashed = false`
+  );
+
+  const response = await fetch(
+    `https://www.googleapis.com/drive/v3/files?spaces=${APP_DATA_SPACE}&q=${query}`,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+
+  if (!response.ok) {
+    await handleApiError(response);
+  }
+
+  const data = (await response.json()) as {
+    files?: VaultMetadata[];
+  };
+
+  return data.files?.[0]?.id ?? null;
+}
+
+export const googleDriveStorage: VaultStorage = {
+  async exists(): Promise<string | null> {
+    const accessToken = requireToken(useCloudStore.getState().accessToken);
+    return findVaultFileId(accessToken);
+  },
+
+  async download(): Promise<EncryptedVault> {
+    const accessToken = requireToken(useCloudStore.getState().accessToken);
+    const fileId = await findVaultFileId(accessToken);
+
+    if (!fileId) {
+      throw new Error("Arquivo do cofre não encontrado no Google Drive.");
+    }
+
+    const response = await fetch(
+      `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`,
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      await handleApiError(response);
+    }
+
+    return (await response.json()) as EncryptedVault;
+  },
+
+  async upload(vault: EncryptedVault): Promise<void> {
+    const accessToken = requireToken(useCloudStore.getState().accessToken);
+    const fileId = await findVaultFileId(accessToken);
+
+    const metadata = {
+      name: VAULT_FILE_NAME,
+      parents: fileId ? undefined : [APP_DATA_SPACE],
+    };
+
+    const form = new FormData();
+
+    form.append(
+      "metadata",
+      new Blob([JSON.stringify(metadata)], {
+        type: "application/json",
+      })
+    );
+
+    form.append(
+      "file",
+      new Blob([JSON.stringify(vault)], {
+        type: "application/json",
+      })
+    );
+
+    const url = fileId
+      ? `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart`
+      : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart";
+
+    const response = await fetch(url, {
+      method: fileId ? "PATCH" : "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: form,
+    });
+
+    if (!response.ok) {
+      await handleApiError(response);
+    }
+  },
+
+  async delete(): Promise<void> {
+    const accessToken = requireToken(useCloudStore.getState().accessToken);
+    const fileId = await findVaultFileId(accessToken);
+
+    if (!fileId) return;
+
+    const response = await fetch(
+      `https://www.googleapis.com/drive/v3/files/${fileId}`,
+      {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      }
+    );
+
+    if (!response.ok && response.status !== 204) {
+      await handleApiError(response);
+    }
+  },
+
+  disconnect(): void {
+    useCloudStore.getState().clearSession();
+  },
+};
+
+export function useGoogleSession(): AuthSession {
   const auth = useGoogleWebAuth();
 
   const token = useCloudStore((state) => state.accessToken);
@@ -115,143 +244,15 @@ export function useGoogleDrive(): VaultStorage & {
     }
   };
 
-  const handleApiError = async (response: Response): Promise<never> => {
-    const error = await parseGoogleError(response);
-    if (response.status === 401 || response.status === 403) {
-      clearSession();
-    }
-    throw error;
-  };
-
-  const exists = async (): Promise<string | null> => {
-    const accessToken = requireToken(token);
-
-    const query = encodeURIComponent(
-      `name = '${VAULT_FILE_NAME}' and trashed = false`
-    );
-
-    const response = await fetch(
-      `https://www.googleapis.com/drive/v3/files?spaces=${APP_DATA_SPACE}&q=${query}`,
-      {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      }
-    );
-
-    if (!response.ok) {
-      await handleApiError(response);
-    }
-
-    const data = (await response.json()) as {
-      files?: VaultMetadata[];
-    };
-
-    return data.files?.[0]?.id ?? null;
-  };
-
-  const download = async (): Promise<EncryptedVault> => {
-    const accessToken = requireToken(token);
-    const fileId = await exists();
-
-    if (!fileId) {
-      throw new Error("Arquivo do cofre não encontrado no Google Drive.");
-    }
-
-    const response = await fetch(
-      `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`,
-      {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      }
-    );
-
-    if (!response.ok) {
-      await handleApiError(response);
-    }
-
-    return (await response.json()) as EncryptedVault;
-  };
-
-  const upload = async (vault: EncryptedVault): Promise<void> => {
-    const accessToken = requireToken(token);
-    const fileId = await exists();
-
-    const metadata = {
-      name: VAULT_FILE_NAME,
-      parents: fileId ? undefined : [APP_DATA_SPACE],
-    };
-
-    const form = new FormData();
-
-    form.append(
-      "metadata",
-      new Blob([JSON.stringify(metadata)], {
-        type: "application/json",
-      })
-    );
-
-    form.append(
-      "file",
-      new Blob([JSON.stringify(vault)], {
-        type: "application/json",
-      })
-    );
-
-    const url = fileId
-      ? `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart`
-      : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart";
-
-    const response = await fetch(url, {
-      method: fileId ? "PATCH" : "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-      body: form,
-    });
-
-    if (!response.ok) {
-      await handleApiError(response);
-    }
-  };
-
-  const deleteVault = async (): Promise<void> => {
-    const accessToken = requireToken(token);
-    const fileId = await exists();
-
-    if (!fileId) return;
-
-    const response = await fetch(
-      `https://www.googleapis.com/drive/v3/files/${fileId}`,
-      {
-        method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      }
-    );
-
-    if (!response.ok && response.status !== 204) {
-      await handleApiError(response);
-    }
-  };
-
   const disconnect = (): void => {
     auth.disconnect();
     clearSession();
   };
 
   return {
-    exists,
-    download,
-    upload,
-    delete: deleteVault,
-    session: {
-      isAuthenticated: Boolean(token),
-      connect,
-      refresh,
-      disconnect,
-    },
+    isAuthenticated: Boolean(token),
+    connect,
+    refresh,
+    disconnect,
   };
 }

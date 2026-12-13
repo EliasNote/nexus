@@ -1,89 +1,33 @@
 import { useCallback } from "react";
 import type { EncryptedVault } from "@/utils/vault";
 import { useCloudStore } from "@/hooks/useCloudStore";
-import { useGoogleDrive } from "./providers/google/useGoogleDrive";
-import { useLocalFile } from "./providers/local/useLocalFile";
+import { googleDriveStorage } from "./providers/google/useGoogleDrive";
+import { localFileStorage } from "./providers/local/localFileStorage";
+import { gitStorage } from "./providers/git/gitStorage";
 import type { StorageProvider, VaultStorage } from "./types";
-import { useGitRepository } from "./providers/git/useGitRepository";
-import { isTauri } from "@tauri-apps/api/core";
+
+const STORAGE_ADAPTERS: Partial<Record<Exclude<StorageProvider, null>, VaultStorage>> = {
+  google: googleDriveStorage,
+  local: localFileStorage,
+  git: gitStorage,
+};
 
 export const useStorageSync = () => {
   const provider = useCloudStore((state) => state.activeProvider);
   const setProvider = useCloudStore((state) => state.setActiveProvider);
 
-  const googleStorage = isTauri() ? null : useGoogleDrive();
-  const localStorage = useLocalFile();
-  const gitStorage = useGitRepository();
-
-
-  const getStorage = useCallback((targetProvider?: StorageProvider): VaultStorage | null => {
-    const active = targetProvider ?? provider;
-    switch (active) {
-      case "google":
-        return googleStorage;
-      case "local":
-        return localStorage;
-      case "git":
-        return gitStorage;
-      default:
-        return null;
-    }
-  }, [provider, googleStorage, localStorage, gitStorage]);
-
-  const connect = useCallback(
-    async (targetProvider: StorageProvider): Promise<boolean> => {
-      if (targetProvider === "google") {
-        if (isTauri() || !googleStorage) return false;
-
-        const result = await googleStorage.session.connect();
-
-        if (!result) return false;
-
-        setProvider(targetProvider);
-        return true;
-      }
-
-      if (targetProvider === "git") {
-        const isRepository = await gitStorage.isRepo?.();
-
-        if (!isRepository) {
-          return false;
-        }
-
-        setProvider(targetProvider);
-        return true;
-      }
-
-      if (targetProvider === "ssh") {
-        const isRepository = await gitStorage.isRepo?.();
-      }
-
-      const { vaultPath } = useCloudStore.getState();
-
-      if (!vaultPath) {
-        return false;
-      }
-
-      setProvider(targetProvider);
-      return true;
+  const getStorage = useCallback(
+    (targetProvider?: StorageProvider): VaultStorage | null => {
+      const active = targetProvider ?? provider;
+      return active ? (STORAGE_ADAPTERS[active] ?? null) : null;
     },
-    [gitStorage, googleStorage, setProvider],
+    [provider],
   );
 
-  const refresh = useCallback(async () => {
-    if (provider !== "google" && !isTauri()) {
-      return null;
-    }
-
-    return googleStorage!.session.refresh();
-  }, [provider, googleStorage]);
-
-  const disconnect = useCallback(() => {
-    if (provider === "google" && !isTauri()) {
-      googleStorage!.session.disconnect();
-    }
+  const disconnect = useCallback(async () => {
+    await getStorage()?.disconnect?.();
     useCloudStore.getState().clearSession();
-  }, [provider, googleStorage]);
+  }, [getStorage]);
 
   const exists = useCallback(async () => {
     return getStorage()?.exists() ?? null;
@@ -125,8 +69,6 @@ export const useStorageSync = () => {
   return {
     provider,
     setProvider,
-    connect,
-    refresh,
     disconnect,
     exists,
     download,

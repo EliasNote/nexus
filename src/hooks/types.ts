@@ -18,14 +18,6 @@ export interface AuthSession {
   disconnect(): void;
 }
 
-export interface GitRepository {
-  directory: string | null;
-  remoteUrl?: string;
-  isGitRepo(): Promise<boolean>;
-  initialize(remoteUrl: string): Promise<void>;
-  sync(): Promise<void>;
-}
-
 export type VaultMetadata = {
   id?: string;
   revision?: string;
@@ -35,12 +27,18 @@ export type VaultMetadata = {
 
 export interface VaultStorage {
   exists(): Promise<string | null>;
-  isRepo?(): Promise<boolean>;
-  isLoading?: boolean;
-  initialize?(remoteUrl: string): Promise<void>;
   download(): Promise<EncryptedVault>;
   upload(vault: EncryptedVault): Promise<void>;
   delete(): Promise<void>;
+  disconnect?(): Promise<void> | void;
+}
+
+export interface SSHConfig {
+  host: string;
+  username: string;
+  path: string;
+  password?: string;
+  privateKeyPath?: string;
 }
 
 export type CloudState = {
