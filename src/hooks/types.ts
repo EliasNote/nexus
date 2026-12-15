@@ -26,7 +26,7 @@ export type VaultMetadata = {
 };
 
 export interface VaultStorage {
-  exists(): Promise<string | null>;
+  exists(): Promise<boolean>;
   download(): Promise<EncryptedVault>;
   upload(vault: EncryptedVault): Promise<void>;
   delete(): Promise<void>;

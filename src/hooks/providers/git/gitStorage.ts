@@ -15,9 +15,8 @@ function requireVaultPath(): string {
 }
 
 export const gitStorage: VaultStorage = {
-  async exists(): Promise<string | null> {
-    const vaultExists = await localFileStorage.exists();
-    return vaultExists ? "git" : null;
+  async exists(): Promise<boolean> {
+    return await localFileStorage.exists() as boolean;
   },
 
   async download(): Promise<EncryptedVault> {

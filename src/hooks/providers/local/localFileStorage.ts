@@ -27,10 +27,9 @@ async function resolvePath(): Promise<{ path: string; baseDir?: BaseDirectory }>
 }
 
 export const localFileStorage: VaultStorage = {
-  async exists(): Promise<string | null> {
+  async exists(): Promise<boolean> {
     const { path, baseDir } = await resolvePath();
-    const vaultExists = await fileExists(path, { baseDir });
-    return vaultExists ? "local" : null;
+    return await fileExists(path, { baseDir }) as boolean;
   },
 
   async download(): Promise<EncryptedVault> {

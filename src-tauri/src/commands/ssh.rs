@@ -7,7 +7,7 @@ use tauri::State;
 
 pub struct SshConnection {
     pub session: Session,
-    pub file_path: String,
+    pub folder_path: String,
 }
 
 #[derive(Default)]
@@ -21,7 +21,7 @@ pub fn connect_ssh(
     caminho: String,
     password: Option<String>,
     private_key_path: Option<String>,
-) -> Result<bool, String> {
+) -> Result<(), String> {
     let tcp = TcpStream::connect(format!("{}:22", host)).map_err(|e| e.to_string())?;
     let mut sess = Session::new().map_err(|e| e.to_string())?;
     sess.set_tcp_stream(tcp);
@@ -57,25 +57,19 @@ pub fn connect_ssh(
     }
 
     // Normaliza barras invertidas do Windows para evitar falhas no SFTP
-    let file_path = caminho.trim().replace('\\', "/");
-    let target = Path::new(&file_path);
+    let folder_path = caminho.trim().replace('\\', "/");
+    let target = Path::new(&folder_path);
     let sftp = sess.sftp().map_err(|e| e.to_string())?;
 
-    // Verifica se o arquivo já existe ou se a pasta pai é válida para criá-lo depois
-    let file_exists = match sftp.stat(target) {
+    // Verifica se o caminho informado é uma pasta válida
+    match sftp.stat(target) {
         Ok(stat) => {
-            if stat.is_dir() {
-                return Err("O caminho informado é uma pasta. Informe o caminho completo até o arquivo.".into());
+            if !stat.is_dir() {
+                return Err("O caminho informado não é uma pasta. Informe o caminho de uma pasta.".into());
             }
-            true
         }
         Err(_) => {
-            let parent = target
-                .parent()
-                .ok_or("Caminho de arquivo inválido.")?;
-            sftp.stat(parent)
-                .map_err(|_| "A pasta de destino não existe no servidor.".to_string())?;
-            false
+            return Err("A pasta informada não existe no servidor.".into());
         }
     };
 
@@ -86,14 +80,17 @@ pub fn connect_ssh(
 
     *guard = Some(SshConnection {
         session: sess,
-        file_path,
+        folder_path,
     });
 
-    Ok(file_exists)
+    Ok(())
 }
 
 #[tauri::command]
-pub fn ssh_read_file(state: State<'_, SshState>) -> Result<String, String> {
+pub fn ssh_file_exists(
+    state: State<'_, SshState>,
+    filename: String,
+) -> Result<bool, String> {
     let guard = state
         .0
         .lock()
@@ -101,8 +98,41 @@ pub fn ssh_read_file(state: State<'_, SshState>) -> Result<String, String> {
     let conn = guard.as_ref().ok_or("Nenhuma sessão SSH ativa.")?;
 
     let sftp = conn.session.sftp().map_err(|e| e.to_string())?;
+    
+    // Constrói o caminho completo: folder_path/filename
+    let file_path = if conn.folder_path.ends_with('/') {
+        format!("{}{}", conn.folder_path, filename)
+    } else {
+        format!("{}/{}", conn.folder_path, filename)
+    };
+    
+    let target = Path::new(&file_path);
+    
+    match sftp.stat(target) {
+        Ok(stat) => Ok(!stat.is_dir()), // true se for arquivo, false se for pasta
+        Err(_) => Ok(false), // arquivo não existe
+    }
+}
+
+#[tauri::command]
+pub fn ssh_read_file(state: State<'_, SshState>, filename: String) -> Result<String, String> {
+    let guard = state
+        .0
+        .lock()
+        .map_err(|_| "Falha ao acessar estado SSH.".to_string())?;
+    let conn = guard.as_ref().ok_or("Nenhuma sessão SSH ativa.")?;
+
+    let sftp = conn.session.sftp().map_err(|e| e.to_string())?;
+    
+    // Constrói o caminho completo: folder_path/filename
+    let file_path = if conn.folder_path.ends_with('/') {
+        format!("{}{}", conn.folder_path, filename)
+    } else {
+        format!("{}/{}", conn.folder_path, filename)
+    };
+    
     let mut file = sftp
-        .open(Path::new(&conn.file_path))
+        .open(Path::new(&file_path))
         .map_err(|e| format!("Erro ao abrir arquivo: {}", e))?;
 
     let mut conteudo = String::new();
@@ -113,7 +143,7 @@ pub fn ssh_read_file(state: State<'_, SshState>) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn ssh_write_file(state: State<'_, SshState>, content: String) -> Result<(), String> {
+pub fn ssh_write_file(state: State<'_, SshState>, filename: String, content: String) -> Result<(), String> {
     let guard = state
         .0
         .lock()
@@ -121,12 +151,43 @@ pub fn ssh_write_file(state: State<'_, SshState>, content: String) -> Result<(),
     let conn = guard.as_ref().ok_or("Nenhuma sessão SSH ativa.")?;
 
     let sftp = conn.session.sftp().map_err(|e| e.to_string())?;
+    
+    // Constrói o caminho completo: folder_path/filename
+    let file_path = if conn.folder_path.ends_with('/') {
+        format!("{}{}", conn.folder_path, filename)
+    } else {
+        format!("{}/{}", conn.folder_path, filename)
+    };
+    
     let mut file = sftp
-        .create(Path::new(&conn.file_path))
+        .create(Path::new(&file_path))
         .map_err(|e| format!("Erro ao criar/abrir arquivo para escrita: {}", e))?;
 
     file.write_all(content.as_bytes())
         .map_err(|e| format!("Erro ao gravar dados: {}", e))?;
+
+    Ok(())
+}
+
+#[tauri::command]
+pub fn ssh_delete_file(state: State<'_, SshState>, filename: String) -> Result<(), String> {
+    let guard = state
+        .0
+        .lock()
+        .map_err(|_| "Falha ao acessar estado SSH.".to_string())?;
+    let conn = guard.as_ref().ok_or("Nenhuma sessão SSH ativa.")?;
+
+    let sftp = conn.session.sftp().map_err(|e| e.to_string())?;
+
+    // Constrói o caminho completo: folder_path/filename
+    let file_path = if conn.folder_path.ends_with('/') {
+        format!("{}{}", conn.folder_path, filename)
+    } else {
+        format!("{}/{}", conn.folder_path, filename)
+    };
+
+    sftp.unlink(Path::new(&file_path))
+        .map_err(|e| format!("Erro ao deletar arquivo: {}", e))?;
 
     Ok(())
 }

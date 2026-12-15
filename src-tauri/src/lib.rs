@@ -1,5 +1,5 @@
 mod commands;
-use commands::ssh::{connect_ssh, disconnect_ssh, ssh_read_file, ssh_write_file};
+use commands::ssh::{connect_ssh, disconnect_ssh, ssh_read_file, ssh_write_file, ssh_file_exists, ssh_delete_file};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 
@@ -26,8 +26,10 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .invoke_handler(tauri::generate_handler![
             connect_ssh,
+            ssh_file_exists,
             ssh_read_file,
             ssh_write_file,
+            ssh_delete_file,
             disconnect_ssh
         ])
         .manage(commands::ssh::SshState::default())

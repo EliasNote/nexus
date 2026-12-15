@@ -119,6 +119,10 @@ const DesktopIconButton = (props: IconButtonProps) => {
           setOpenGitSteps(true);
           return;
 
+        case "ssh":
+          setOpenSshSteps(true);
+          return;
+
         case "local": {
           const selected = await open({
             directory: true,
@@ -134,10 +138,6 @@ const DesktopIconButton = (props: IconButtonProps) => {
           logger.info("Conectado ao armazenamento local");
           return;
         }
-
-        case "ssh":
-          setOpenSshSteps(true);
-          return;
       }
     } catch (error) {
       logger.error(`Erro ao conectar ao provedor ${id}`, error);

@@ -1,14 +1,10 @@
 import { useState } from "react";
-import { invoke } from '@tauri-apps/api/core';
 import {
   AlertCircle,
   Check,
-  FolderOpen,
   Loader2,
   X,
 } from "lucide-react";
-import { useStorageSync } from "@/hooks/useStorageSync";
-import { useCloudStore } from "@/hooks/useCloudStore";
 import { useTranslation } from "react-i18next";
 import { initialize } from "@/hooks/providers/ssh/sshSync";
 
@@ -26,15 +22,12 @@ export const SshSteps = ({
   const { t } = useTranslation();
   const [step, setStep] = useState<Step>("github");
   const [error, setError] = useState("");
-  const [directory, setDirectory] = useState("");
-  const setVaultPath = useCloudStore.getState().setVaultPath;
 
   const [host, setHost] = useState("");
   const [username, setUsername] = useState("");
   const [path, setPath] = useState("");
   const [password, setPassword] = useState("");
   const [privateKeyPath, setPrivateKeyPath] = useState("");
-  const [showOptional, setShowOptional] = useState(false);
 
   const connectSSH = async () => {
     try {

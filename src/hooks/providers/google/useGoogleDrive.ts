@@ -106,9 +106,9 @@ async function findVaultFileId(accessToken: string): Promise<string | null> {
 }
 
 export const googleDriveStorage: VaultStorage = {
-  async exists(): Promise<string | null> {
+  async exists(): Promise<boolean> {
     const accessToken = requireToken(useCloudStore.getState().accessToken);
-    return findVaultFileId(accessToken);
+    return findVaultFileId(accessToken) !== null;
   },
 
   async download(): Promise<EncryptedVault> {
