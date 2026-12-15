@@ -3,13 +3,9 @@ import type {
   EncryptedVault,
   VaultSummarizedData,
 } from "@/utils/vault";
+import type { STORAGE_PROVIDERS } from "./providers/registry";
 
-export type StorageProvider =
-  | "google"
-  | "local"
-  | "ssh"
-  | "git"
-  | null;
+export type StorageProvider = keyof typeof STORAGE_PROVIDERS | null;
 
 export interface AuthSession {
   isAuthenticated: boolean;

@@ -1,6 +1,4 @@
-import type { StorageProvider } from "@/hooks/types";
 import type { LucideIcon } from "lucide-react";
-import { HardDrive } from "lucide-react";
 
 export type iconsInputProp = {
   id: string;
@@ -48,11 +46,3 @@ export interface GoogleAuthProvider {
   refresh: () => Promise<GoogleToken | null>;
   disconnect: () => void | Promise<void>;
 }
-
-export type CloudOption = {
-  id: Exclude<StorageProvider, null>;
-  titleKey: `cloud.${Exclude<StorageProvider, null>}.title`;
-  subtitleKey: `cloud.${Exclude<StorageProvider, null>}.subtitle`;
-  type: Array<"web" | "desktop">;
-  icon: typeof HardDrive;
-};

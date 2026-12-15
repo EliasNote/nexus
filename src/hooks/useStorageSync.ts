@@ -1,16 +1,8 @@
 import { useCallback } from "react";
 import type { EncryptedVault } from "@/utils/vault";
 import { useCloudStore } from "@/hooks/useCloudStore";
-import { googleDriveStorage } from "./providers/google/useGoogleDrive";
-import { localFileStorage } from "./providers/local/localFileStorage";
-import { gitStorage } from "./providers/git/gitStorage";
 import type { StorageProvider, VaultStorage } from "./types";
-
-const STORAGE_ADAPTERS: Partial<Record<Exclude<StorageProvider, null>, VaultStorage>> = {
-  google: googleDriveStorage,
-  local: localFileStorage,
-  git: gitStorage,
-};
+import { STORAGE_PROVIDERS } from "./providers/registry";
 
 export const useStorageSync = () => {
   const provider = useCloudStore((state) => state.activeProvider);
@@ -19,7 +11,7 @@ export const useStorageSync = () => {
   const getStorage = useCallback(
     (targetProvider?: StorageProvider): VaultStorage | null => {
       const active = targetProvider ?? provider;
-      return active ? (STORAGE_ADAPTERS[active] ?? null) : null;
+      return active ? STORAGE_PROVIDERS[active].storage : null;
     },
     [provider],
   );

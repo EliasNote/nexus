@@ -23,7 +23,7 @@
 
 **Nexus** is a modern password manager focused on **decentralization, privacy, and user sovereignty**. Unlike traditional centralized solutions, Nexus ensures that encryption, decryption, and storage operations take place entirely on the user's device, eliminating the need for a central server.
 
-The project has **Web** (with Google Drive sync) and **Desktop** (with local storage and Git/GitHub repository sync) versions. It was created as a capstone project for the Information Systems program at IFPR Campus Palmas, Brazil.
+The project has **Web** (with Google Drive sync) and **Desktop** (with local, Git/GitHub, and SSH storage) versions. It was created as a capstone project for the Information Systems program at IFPR Campus Palmas, Brazil.
 
 ---
 
@@ -105,7 +105,7 @@ npm run tauri dev
     ├── components/        # Global components (loading, protected routes)
     ├── config/            # Local settings management (Tauri Store)
     ├── desktop/           # Custom title bar for desktop applications
-    ├── hooks/             # Storage providers (Git, Google Drive, Local) and stores (Zustand)
+    ├── hooks/             # Storage providers (Git, Google Drive, Local, SSH) and stores (Zustand)
     ├── pages/             # Main screens (Home, Dashboard, Manual)
     │   ├── Dashboard/     # Credential management, audit, generator, and settings
     │   ├── Home/          # Welcome screen and provider selection
@@ -114,6 +114,8 @@ npm run tauri dev
     ├── App.tsx            # Main routing
     └── main.tsx           # Application entry point
 ```
+
+Storage provider IDs, adapters, platform availability, and readiness rules are defined in the [provider registry](./src/hooks/providers/registry.ts). Provider-specific connection flows remain under [Home components](./src/pages/Home/components), and each provider needs translated labels in the [locale files](./src/i18n/locales).
 
 ---
 

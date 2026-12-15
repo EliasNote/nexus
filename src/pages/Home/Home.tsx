@@ -18,7 +18,7 @@ import LetterGlitch from "./components/LetterGlitch";
 import { IconButton } from "./components/IconButton";
 import { Step } from "./components/Step";
 import { loadSettings } from "@/config/settingsStore";
-import { CLOUD_OPTIONS } from "@/utils/constants";
+import { STORAGE_PROVIDERS } from "@/hooks/providers/registry";
 import { BlueButton } from "./components/BlueButton";
 import { GrayButton } from "./components/GrayButton";
 import { logger } from "@/utils/logger";
@@ -161,10 +161,13 @@ export const Home = () => {
     }
   };
 
-  const canContinue =
-    (isConfigLoaded && activeProvider === "local" && vaultPath !== null) ||
-    (isConfigLoaded && activeProvider === "git" && vaultPath !== null) ||
-    (activeProvider === "google" && isTokenValid);
+  const canContinue = activeProvider
+    ? STORAGE_PROVIDERS[activeProvider].canContinue({
+        isConfigLoaded,
+        isTokenValid,
+        vaultPath,
+      })
+    : false;
 
   return (
     <div className="nexus-home relative h-full overflow-hidden text-primary">
@@ -215,10 +218,10 @@ export const Home = () => {
           <Step key="step1" direction={direction}>
             <div className="flex flex-col items-center gap-[10px]">
               <div className="w-full max-w-[384px] flex flex-col gap-[10px] items-start">
-                {CLOUD_OPTIONS.map((option) => {
+                {Object.values(STORAGE_PROVIDERS).map((option) => {
                   const platform = isDesktop ? "desktop" : "web";
 
-                  if (!option.type.includes(platform)) {
+                  if (!option.type.some((supportedPlatform) => supportedPlatform === platform)) {
                     return null;
                   }
 

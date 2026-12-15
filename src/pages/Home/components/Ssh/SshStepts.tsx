@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { initialize } from "@/hooks/providers/ssh/sshSync";
+import { useCloudStore } from "@/hooks/useCloudStore";
 
 type Step =
   | "github"
@@ -20,6 +21,7 @@ export const SshSteps = ({
   onClose?: () => void;
 }) => {
   const { t } = useTranslation();
+  const setActiveProvider = useCloudStore((state) => state.setActiveProvider);
   const [step, setStep] = useState<Step>("github");
   const [error, setError] = useState("");
 
@@ -49,6 +51,7 @@ export const SshSteps = ({
     }
 
     console.log("SSH connection successful");
+    setActiveProvider("ssh");
     setStep("success");
 
     await new Promise(

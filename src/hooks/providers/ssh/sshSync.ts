@@ -25,12 +25,12 @@ export async function initialize (config: SSHConfig): Promise<void> {
   }
 };
 
-export const gitStorage: VaultStorage = {
+export const sshStorage: VaultStorage = {
   async download (): Promise<EncryptedVault> {
     try {
       const result = await invoke("ssh_read_file", { filename: "vault.json" });
       logger.info("SSH download result:", result);
-      return result as EncryptedVault;
+      return JSON.parse(result as string) as EncryptedVault;
     } catch (error) {
       logger.error("Erro no download SSH", error);
       throw error;

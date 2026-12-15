@@ -1,6 +1,5 @@
-import { GitFork, HardDrive, Server, Globe, CreditCard, FileText, type LucideIcon } from "lucide-react";
+import { Globe, CreditCard, FileText, type LucideIcon } from "lucide-react";
 import { CREDENTIAL_TYPES, type CredentialType } from "@/utils/vault";
-import type { CloudOption } from "@/utils/types";
 
 export interface CredentialMenuOption {
   type: CredentialType;
@@ -27,37 +26,6 @@ export const CrendetialTypes = {
   card: CARD_TYPE,
   note: NOTE_TYPE,
 };
-
-export const CLOUD_OPTIONS: CloudOption[] = [
-  {
-    id: "local",
-    titleKey: "cloud.local.title",
-    subtitleKey: "cloud.local.subtitle",
-    type: ["desktop"],
-    icon: HardDrive,
-  },
-  {
-    id: "git",
-    titleKey: "cloud.git.title",
-    subtitleKey: "cloud.git.subtitle",
-    type: ["desktop"],
-    icon: GitFork,
-  },
-  {
-    id: "ssh",
-    titleKey: "cloud.ssh.title",
-    subtitleKey: "cloud.ssh.subtitle",
-    type: ["desktop"],
-    icon: Server,
-  },
-  {
-    id: "google",
-    titleKey: "cloud.google.title",
-    subtitleKey: "cloud.google.subtitle",
-    type: ["web"],
-    icon: Server,
-  },
-];
 
 export const REUSED_GROUP_COLORS = [
   "border-cyan-400/20 bg-cyan-900/10 text-cyan-200 [[data-theme=light]_&]:text-cyan-900",

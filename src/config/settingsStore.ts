@@ -1,10 +1,11 @@
 import { LazyStore } from "@tauri-apps/plugin-store";
+import type { PersistedStorageProvider } from "@/hooks/providers/registry";
 
 const store = new LazyStore("settings.json");
 
 export type SavedSettings = {
   vaultPath: string;
-  provider: "local" | "git";
+  provider: PersistedStorageProvider;
 };
 
 export async function saveSettings(
