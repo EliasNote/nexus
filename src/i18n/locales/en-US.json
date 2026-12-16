@@ -85,10 +85,15 @@
     "loading": "Connecting...",
     "success": "Connection successful.",
     "optionalAuth": "Optional authentication",
-    "optionalHint": "Leave blank to use the system default SSH key."
+    "optionalHint": "Leave blank to use the system default SSH key.",
+    "reconnectFailedTitle": "SSH reconnection failed",
+    "reconnectFailed": "Could not reconnect to SSH server. Check your connection and fill in the details again if desired.",
+    "reconnectingTitle": "Auto-reconnecting via SSH...",
+    "reconnectingHint": "Please wait while we restore your secure connection."
   },
   "common": {
-    "optional": "Optional"
+    "optional": "Optional",
+    "dismiss": "Dismiss"
   },
   "dashboard": {
     "allItems": "ALL ITEMS",

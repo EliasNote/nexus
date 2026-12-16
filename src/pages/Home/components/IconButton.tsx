@@ -14,6 +14,8 @@ type IconButtonProps = {
   icon: ReactNode;
   title?: string;
   subtitle?: string;
+  isLoading?: boolean;
+  disabled?: boolean;
 };
 
 type IconButtonViewProps = IconButtonProps & {
@@ -26,20 +28,26 @@ const IconButtonView = ({
   title,
   subtitle,
   onClick,
+  isLoading,
+  disabled,
 }: IconButtonViewProps) => {
   const { t } = useTranslation();
   const activeProvider = useCloudStore((state) => state.activeProvider);
   const vaultPath = useCloudStore((state) => state.vaultPath);
   const isActive = activeProvider === id;
+  const isDisabled = disabled || isLoading;
 
   return (
     <button
       onClick={onClick}
       aria-pressed={isActive}
-      className={`home-neutral-surface relative flex min-h-[63px] w-full cursor-pointer items-center justify-between overflow-hidden border bg-surface p-[14px] text-left transition-colors ${
-        isActive
-          ? "border-line-focus"
-          : "border-line hover:border-line-strong"
+      disabled={isDisabled}
+      className={`home-neutral-surface relative flex min-h-[63px] w-full items-center justify-between overflow-hidden border bg-surface p-[14px] text-left transition-colors ${
+        isDisabled
+          ? "opacity-85 cursor-not-allowed"
+          : isActive
+          ? "border-line-focus cursor-pointer"
+          : "border-line hover:border-line-strong cursor-pointer"
       }`}
     >
       {isActive && (
@@ -77,7 +85,28 @@ const IconButtonView = ({
         </div>
       </div>
 
-      {isActive && (
+      {isLoading && (
+        <span className="ml-3 flex items-center gap-2 text-[12px] font-bold text-brand">
+          <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
+            <circle
+              className="opacity-25"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke="currentColor"
+              strokeWidth="4"
+              fill="none"
+            />
+            <path
+              className="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+            />
+          </svg>
+        </span>
+      )}
+
+      {isActive && !isLoading && (
         <span className="ml-3 flex items-center gap-2 text-[12px] font-bold text-muted">
           <span className="h-1.5 w-1.5 bg-green-500" />
           {t("cloud.active")}
@@ -133,7 +162,7 @@ const DesktopIconButton = (props: IconButtonProps) => {
           if (!selected || Array.isArray(selected)) return;
 
           useCloudStore.getState().setVaultPath(selected);
-          await saveSettings(selected, "local");
+          await saveSettings("local", selected, null);
           useCloudStore.getState().setActiveProvider("local");
           logger.info("Conectado ao armazenamento local");
           return;

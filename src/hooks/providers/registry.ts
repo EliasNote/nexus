@@ -56,6 +56,7 @@ export const STORAGE_PROVIDERS = {
     icon: Server,
     storage: sshStorage,
     canContinue: ({ isConfigLoaded }) => isConfigLoaded,
+    persistedByPath: true,
   },
   google: {
     id: "google",

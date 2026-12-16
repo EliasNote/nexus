@@ -83,7 +83,14 @@
     "errorFields": "Preencha todos os campos obrigatórios.",
     "errorConnection": "Não foi possível conectar ao repositório via SSH.",
     "loading": "Conectando...",
-    "success": "Conexão bem-sucedida."
+    "success": "Conexão bem-sucedida.",
+    "reconnectFailedTitle": "Falha na reconexão SSH",
+    "reconnectFailed": "Não foi possível reconectar ao servidor SSH. Verifique sua conexão e preencha os dados novamente se desejar.",
+    "reconnectingTitle": "Reconectando automaticamente via SSH...",
+    "reconnectingHint": "Aguarde enquanto restauramos sua conexão segura."
+  },
+  "common": {
+    "dismiss": "Dispensar"
   },
   "dashboard": {
     "allItems": "TODOS OS ITENS",

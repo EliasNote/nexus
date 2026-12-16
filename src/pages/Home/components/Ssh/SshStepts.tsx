@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   AlertCircle,
   Check,
@@ -8,6 +8,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { initialize } from "@/hooks/providers/ssh/sshSync";
 import { useCloudStore } from "@/hooks/useCloudStore";
+import { saveSettings, loadSettings } from "@/config/settingsStore";
 
 type Step =
   | "github"
@@ -31,17 +32,35 @@ export const SshSteps = ({
   const [password, setPassword] = useState("");
   const [privateKeyPath, setPrivateKeyPath] = useState("");
 
-  const connectSSH = async () => {
-    try {
-      setStep("loading");
+  // Carrega config salva ao abrir o modal
+  useEffect(() => {
+    const loadSavedConfig = async () => {
+      const settings = await loadSettings();
+      if (settings?.config) {
+        setHost(settings.config.host);
+        setUsername(settings.config.username);
+        setPath(settings.config.path);
+        setPrivateKeyPath(settings.config.privateKeyPath || "");
+        if (settings.config.password) {
+          setPassword(settings.config.password);
+        }
+      }
+    };
+    loadSavedConfig();
+  }, []);
 
-      await initialize({
+  const connectSSH = async () => {
+    const config = {
         host,
         username,
         path,
         password: password || undefined,
         privateKeyPath: privateKeyPath || undefined,
-      });
+      };
+
+    try {
+      setStep("loading");
+      await initialize(config);
 
     } catch (error) {
       console.error("Error connecting via SSH:", error);
@@ -52,6 +71,7 @@ export const SshSteps = ({
 
     console.log("SSH connection successful");
     setActiveProvider("ssh");
+    saveSettings("ssh", null, config);
     setStep("success");
 
     await new Promise(

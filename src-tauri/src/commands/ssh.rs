@@ -1,8 +1,9 @@
 use ssh2::Session;
 use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::net::{TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::Duration;
 use tauri::State;
 
 pub struct SshConnection {
@@ -13,8 +14,12 @@ pub struct SshConnection {
 #[derive(Default)]
 pub struct SshState(pub Mutex<Option<SshConnection>>);
 
+// Timeouts
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+const READ_WRITE_TIMEOUT: Duration = Duration::from_secs(15);
+
 #[tauri::command]
-pub fn connect_ssh(
+pub async fn connect_ssh(
     state: State<'_, SshState>,
     host: String,
     username: String,
@@ -22,9 +27,27 @@ pub fn connect_ssh(
     password: Option<String>,
     private_key_path: Option<String>,
 ) -> Result<(), String> {
-    let tcp = TcpStream::connect(format!("{}:22", host)).map_err(|e| e.to_string())?;
+    // Resolve endereço
+    let addr = format!("{}:22", host)
+        .to_socket_addrs()
+        .map_err(|e| e.to_string())?
+        .next()
+        .ok_or("Não foi possível resolver o endereço do host")?;
+
+    // TCP connect com timeout
+    let mut tcp = TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT)
+        .map_err(|e| format!("Timeout ou erro ao conectar: {}", e))?;
+
+    // Timeouts de read/write no socket (afeta handshake e auth)
+    tcp.set_read_timeout(Some(READ_WRITE_TIMEOUT))
+        .map_err(|e| e.to_string())?;
+    tcp.set_write_timeout(Some(READ_WRITE_TIMEOUT))
+        .map_err(|e| e.to_string())?;
+
     let mut sess = Session::new().map_err(|e| e.to_string())?;
     sess.set_tcp_stream(tcp);
+    
+    // Handshake
     sess.handshake().map_err(|e| e.to_string())?;
 
     if let Some(pass) = password.filter(|p| !p.is_empty()) {
@@ -87,7 +110,7 @@ pub fn connect_ssh(
 }
 
 #[tauri::command]
-pub fn ssh_file_exists(
+pub async fn ssh_file_exists(
     state: State<'_, SshState>,
     filename: String,
 ) -> Result<bool, String> {
@@ -115,7 +138,7 @@ pub fn ssh_file_exists(
 }
 
 #[tauri::command]
-pub fn ssh_read_file(state: State<'_, SshState>, filename: String) -> Result<String, String> {
+pub async fn ssh_read_file(state: State<'_, SshState>, filename: String) -> Result<String, String> {
     let guard = state
         .0
         .lock()
@@ -143,7 +166,7 @@ pub fn ssh_read_file(state: State<'_, SshState>, filename: String) -> Result<Str
 }
 
 #[tauri::command]
-pub fn ssh_write_file(state: State<'_, SshState>, filename: String, content: String) -> Result<(), String> {
+pub async fn ssh_write_file(state: State<'_, SshState>, filename: String, content: String) -> Result<(), String> {
     let guard = state
         .0
         .lock()
@@ -170,7 +193,7 @@ pub fn ssh_write_file(state: State<'_, SshState>, filename: String, content: Str
 }
 
 #[tauri::command]
-pub fn ssh_delete_file(state: State<'_, SshState>, filename: String) -> Result<(), String> {
+pub async fn ssh_delete_file(state: State<'_, SshState>, filename: String) -> Result<(), String> {
     let guard = state
         .0
         .lock()
@@ -193,7 +216,7 @@ pub fn ssh_delete_file(state: State<'_, SshState>, filename: String) -> Result<(
 }
 
 #[tauri::command]
-pub fn disconnect_ssh(state: State<'_, SshState>) -> Result<(), String> {
+pub async fn disconnect_ssh(state: State<'_, SshState>) -> Result<(), String> {
     let mut guard = state
         .0
         .lock()

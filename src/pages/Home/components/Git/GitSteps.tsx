@@ -51,7 +51,7 @@ export const GitSteps = ({
 
       setVaultPath(selected);
       setDirectory(selected);
-      await saveSettings(selected, "git");
+      await saveSettings("git", selected, null);
 
       const status = await checkGitRepo(selected);
       if (status.isGitRepo) {
