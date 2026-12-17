@@ -15,7 +15,7 @@ export interface Directory {
 }
 
 export interface AuditInfo {
-  isCompromised?: boolean;
+  isCompromised?: boolean | null;
   isWeak?: boolean;
   reusedsIds?: string[];
   isRenewal?: boolean;
