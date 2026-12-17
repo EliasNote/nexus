@@ -29,7 +29,9 @@
     "incorrectPassword": "Incorrect password or corrupted vault.",
     "unexpectedSyncError": "Unexpected error while syncing the vault.",
     "cloudVaultReadError": "The vault file in Google Drive is corrupted or has an invalid format.",
-    "vaultReadError": "Could not load the vault file."
+    "vaultReadError": "Could not load the vault file.",
+    "firstPasswordWarning": "Alert!",
+    "firstPasswordHint": "On first access to the app, the password entered will be the definitive one for future unlocks."
   },
   "cloud": {
     "local": {

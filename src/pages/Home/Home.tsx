@@ -53,6 +53,7 @@ export const Home = () => {
   const [isConfigLoaded, setIsConfigLoaded] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorContent, setErrorContent] = useState<string | null>(null);
+  const [isFirstUse, setIsFirstUse] = useState(true);
 
   // SSH auto-connect state
   const [sshConnectStatus, setSshConnectStatus] = useState<"idle" | "connecting" | "error">("idle");
@@ -71,21 +72,15 @@ export const Home = () => {
     const init = async () => {
       const settings = await loadSettings();
 
-      // Provedores que precisam de vaultPath local (local, git)
       if (settings && settings.vaultPath) {
         const needsVaultPath = settings.provider === "local" || settings.provider === "git";
         if (!needsVaultPath || (await fsExists(settings.vaultPath))) {
           setVaultPath(settings.vaultPath);
-          // SSH NÃO seta activeProvider aqui - conexão acontece no Step 1
           if (settings.provider !== "ssh") {
             setActiveProvider(settings.provider);
           }
         }
       }
-
-      // SSH: NÃO reconecta automático aqui.
-      // Só guarda a config para pré-preencher quando usuário clicar no card SSH.
-      // A conexão real acontece no Step 1 via auto-connect effect.
 
       setIsConfigLoaded(true);
       logger.debug("Configuracoes carregadas");
@@ -93,7 +88,6 @@ export const Home = () => {
     if (isDesktop) init();
   }, [setActiveProvider, setVaultPath]);
 
-  // Auto-conecta SSH ao entrar na tela de providers (Step 1)
   useEffect(() => {
     if (currentStep !== 1 || !isDesktop) return;
 
@@ -119,9 +113,7 @@ export const Home = () => {
         } catch (e) {
           if (!mounted) return;
           logger.error("Falha ao auto-conectar SSH", e);
-          setSshConnectError(
-            t("ssh.reconnectFailed", "Não foi possível reconectar ao servidor SSH. Verifique sua conexão e selecione um provedor.")
-          );
+          setSshConnectError(t("ssh.reconnectFailed"));
           setSshConnectStatus("error");
         }
       }
@@ -139,6 +131,26 @@ export const Home = () => {
       setSshConnectStatus("idle");
     }
   }, [activeProvider]);
+
+  useEffect(() => {
+    if (currentStep !== 2 || !activeProvider) {
+      setIsFirstUse(false);
+      return;
+    }
+
+    let active = true;
+
+    exists().then((vaultExists) => {
+      if (active) setIsFirstUse(vaultExists === false);
+    }).catch((error) => {
+      logger.error("Falha ao verificar se o cofre existe", error);
+      if (active) setIsFirstUse(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [currentStep, activeProvider, exists]);
 
   const nextStep = () => {
     setDirection(1);
@@ -287,8 +299,8 @@ export const Home = () => {
                     <path d="M12 2a10 10 0 0 1 10 10" strokeOpacity="1" strokeLinecap="round" />
                   </svg>
                   <div className="flex-1">
-                    <p className="font-medium">{t("ssh.reconnectingTitle", "Reconectando automaticamente via SSH...")}</p>
-                    <p className="text-faint text-xs">{t("ssh.reconnectingHint", "Aguarde enquanto restauramos sua conexão segura.")}</p>
+                    <p className="font-medium">{t("ssh.reconnectingTitle")}</p>
+                    <p className="text-faint text-xs">{t("ssh.reconnectingHint")}</p>
                   </div>
                 </div>
               )}
@@ -296,7 +308,7 @@ export const Home = () => {
                 <div className="w-full max-w-[384px] mb-2 p-3 border border-line-strong bg-surface-low text-primary text-sm flex items-start gap-2 animate-slide-down">
                   <AlertCircle className="text-warning" />
                   <div className="flex-1">
-                    <p className="font-medium text-warning">{t("ssh.reconnectFailedTitle", "Falha na reconexão SSH")}</p>
+                    <p className="font-medium text-warning">{t("ssh.reconnectFailedTitle")}</p>
                     <p className="text-faint">{sshConnectError}</p>
                   </div>
                 </div>
@@ -346,6 +358,15 @@ export const Home = () => {
         {currentStep === 2 && !isLoading && (
           <Step key="step2" direction={direction}>
             <div className="flex w-[min(384px,calc(100vw-32px))] flex-col items-center gap-4">
+              {isFirstUse && (
+                <div className="w-full max-w-[384px] mb-2 p-3 border border-line-strong bg-surface-low text-primary text-sm flex items-start gap-2 animate-slide-down">
+                  <AlertCircle className="text-warning" />
+                  <div className="flex-1">
+                    <p className="font-medium text-warning">{t("home.firstPasswordWarning")}</p>
+                    <p className="text-primary/80">{t("home.firstPasswordHint")}</p>
+                  </div>
+                </div>
+              )}
               <div className="flex w-full flex-col items-start">
                 <p className="mb-1.5 text-sm font-bold">{t("home.masterPassword")}</p>
                 <Input

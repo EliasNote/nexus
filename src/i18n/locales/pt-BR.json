@@ -29,7 +29,9 @@
     "incorrectPassword": "Senha incorreta ou cofre corrompido.",
     "unexpectedSyncError": "Erro inesperado ao sincronizar com o cofre.",
     "cloudVaultReadError": "O arquivo do cofre no Google Drive está corrompido ou em formato inválido.",
-    "vaultReadError": "Não foi possível carregar o arquivo do cofre."
+    "vaultReadError": "Não foi possível carregar o arquivo do cofre.",
+    "firstPasswordWarning": "Alerta!",
+    "firstPasswordHint": "No primeiro acesso ao aplicativo, a senha inserida será a definitava para desbloqueio posteriores."
   },
   "cloud": {
     "local": {
