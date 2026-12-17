@@ -6,34 +6,33 @@ import {
   remove,
   writeTextFile,
 } from "@tauri-apps/plugin-fs";
-import type { EncryptedVault } from "@/utils/vault";
-import type { VaultStorage } from "../../types";
-import { useCloudStore } from "@/hooks/useCloudStore";
 import { join } from "@tauri-apps/api/path";
+import type { EncryptedVault } from "@/utils/vault";
+import { useCloudStore } from "@/hooks/useCloudStore";
+import type { VaultStorage } from "../../types";
 
 const VAULT_DIRECTORY = "Nexus";
 const VAULT_NAME = "nexus-vault.json";
 const DEFAULT_VAULT_PATH = `${VAULT_DIRECTORY}/${VAULT_NAME}`;
 
-export function useLocalFile(): VaultStorage {
-  async function resolvePath(): Promise<{ path: string; baseDir?: BaseDirectory }> {
-    const { vaultPath } = useCloudStore.getState();
+async function resolvePath(): Promise<{ path: string; baseDir?: BaseDirectory }> {
+  const { vaultPath } = useCloudStore.getState();
 
-    if (vaultPath) {
-      const fullPath = await join(vaultPath, VAULT_NAME);
-      return { path: fullPath };
-    }
-
-    return { path: DEFAULT_VAULT_PATH, baseDir: BaseDirectory.Document };
+  if (vaultPath) {
+    const fullPath = await join(vaultPath, VAULT_NAME);
+    return { path: fullPath };
   }
 
-  async function exists(): Promise<string | null> {
+  return { path: DEFAULT_VAULT_PATH, baseDir: BaseDirectory.Document };
+}
+
+export const localFileStorage: VaultStorage = {
+  async exists(): Promise<boolean> {
     const { path, baseDir } = await resolvePath();
-    const vaultExists = await fileExists(path, { baseDir });
-    return vaultExists ? "local" : null;
-  }
+    return await fileExists(path, { baseDir }) as boolean;
+  },
 
-  async function download(): Promise<EncryptedVault> {
+  async download(): Promise<EncryptedVault> {
     const { path, baseDir } = await resolvePath();
     const content = await readTextFile(path, { baseDir });
 
@@ -46,9 +45,9 @@ export function useLocalFile(): VaultStorage {
     } catch {
       throw new Error("O cofre local está inválido.");
     }
-  }
+  },
 
-  async function upload(vault: EncryptedVault): Promise<void> {
+  async upload(vault: EncryptedVault): Promise<void> {
     const { path, baseDir } = await resolvePath();
     const { vaultPath } = useCloudStore.getState();
 
@@ -60,18 +59,12 @@ export function useLocalFile(): VaultStorage {
     }
 
     await writeTextFile(path, JSON.stringify(vault), { baseDir });
-  }
+  },
 
-  async function deleteVault(): Promise<void> {
+  async delete(): Promise<void> {
     const { path, baseDir } = await resolvePath();
     if (await fileExists(path, { baseDir })) {
       await remove(path, { baseDir });
     }
-  }
-  return {
-    exists,
-    download,
-    upload,
-    delete: deleteVault,
-  };
-}
+  },
+};

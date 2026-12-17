@@ -29,7 +29,9 @@
     "incorrectPassword": "Incorrect password or corrupted vault.",
     "unexpectedSyncError": "Unexpected error while syncing the vault.",
     "cloudVaultReadError": "The vault file in Google Drive is corrupted or has an invalid format.",
-    "vaultReadError": "Could not load the vault file."
+    "vaultReadError": "Could not load the vault file.",
+    "firstPasswordWarning": "Alert!",
+    "firstPasswordHint": "On first access to the app, the password entered will be the definitive one for future unlocks."
   },
   "cloud": {
     "local": {
@@ -39,6 +41,10 @@
     "git": {
       "title": "GIT",
       "subtitle": "Use a Git vault"
+    },
+    "ssh": {
+      "title": "SSH",
+      "subtitle": "Use a vault via SSH"
     },
     "google": {
       "title": "GOOGLE DRIVE",
@@ -62,6 +68,34 @@
     "enterUrlError": "Enter the GitHub repository URL.",
     "validateError": "Could not validate the Git repository.",
     "configureError": "Could not configure the repository."
+  },
+  "ssh": {
+    "title": "SSH connection",
+    "close": "Close",
+    "host": "000.000.0.00",
+    "username": "Username",
+    "password": "Password",
+    "path": "/home/user/vault.json",
+    "privateKeyPath": "/home/user/.ssh/id_rsa",
+    "notRepository": "This folder is not a Git repository yet. Create a repository on GitHub and paste its link below.",
+    "repositoryUrl": "https://github.com/username/repository.git",
+    "configure": "Connect",
+    "connected": "Connected",
+    "tryAgain": "Try again",
+    "errorFields": "Fill in all required fields.",
+    "errorConnection": "Could not connect via SSH.",
+    "loading": "Connecting...",
+    "success": "Connection successful.",
+    "optionalAuth": "Optional authentication",
+    "optionalHint": "Leave blank to use the system default SSH key.",
+    "reconnectFailedTitle": "SSH reconnection failed",
+    "reconnectFailed": "Could not reconnect to SSH server. Check your connection and fill in the details again if desired.",
+    "reconnectingTitle": "Auto-reconnecting via SSH...",
+    "reconnectingHint": "Please wait while we restore your secure connection."
+  },
+  "common": {
+    "optional": "Optional",
+    "dismiss": "Dismiss"
   },
   "dashboard": {
     "allItems": "ALL ITEMS",

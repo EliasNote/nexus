@@ -1,8 +1,8 @@
 ﻿import { useEffect } from "react";
 import { HashRouter, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "./components/ProtectedRoutes";
-import { useStorageSync } from "./hooks/useStorageSync";
 import { useCloudStore } from "./hooks/useCloudStore";
+import { useGoogleSession } from "./hooks/providers/google/useGoogleDrive";
 import Dashboard from "./pages/Dashboard/Dashboard";
 import Home from "./pages/Home/Home";
 import Manual from "./pages/Manual/Manual";
@@ -13,13 +13,11 @@ import { logger } from "@/utils/logger";
 export const dashboardRoute = "/dashboard";
 export const manualRoute = "/manual";
 
-
-function App() {
+const GoogleTokenWatcher = () => {
   const token = useCloudStore((state) => state.accessToken);
   const expiresIn = useCloudStore((state) => state.expiresIn);
   const setIsTokenValid = useCloudStore((state) => state.setIsTokenValid);
-
-  const { refresh } = useStorageSync();
+  const { refresh } = useGoogleSession();
 
   useEffect(() => {
     logger.debug("Estado do token atualizado");
@@ -33,9 +31,14 @@ function App() {
     }
   }, [token, expiresIn, refresh, setIsTokenValid]);
 
+  return null;
+};
+
+function App() {
   return (
     <HashRouter>
-          <div className="flex h-screen flex-col overflow-hidden bg-canvas">
+      {!isTauri() && <GoogleTokenWatcher />}
+      <div className="flex h-screen flex-col overflow-hidden bg-canvas">
             {isTauri() && <TitleBar />}
 
             <div className="min-h-0 flex-1">

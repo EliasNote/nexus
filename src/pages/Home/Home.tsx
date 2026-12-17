@@ -1,5 +1,5 @@
 import { useThemeStore } from "@/config/themeStore";
-import { Monitor, Moon, Sun } from "lucide-react";
+import { AlertCircle, Monitor, Moon, Sun } from "lucide-react";
 import { isTauri } from "@tauri-apps/api/core";
 import { exists as fsExists } from "@tauri-apps/plugin-fs";
 import { useEffect, useRef, useState } from "react";
@@ -18,12 +18,13 @@ import LetterGlitch from "./components/LetterGlitch";
 import { IconButton } from "./components/IconButton";
 import { Step } from "./components/Step";
 import { loadSettings } from "@/config/settingsStore";
-import { CLOUD_OPTIONS } from "@/utils/constants";
+import { STORAGE_PROVIDERS } from "@/hooks/providers/registry";
 import { BlueButton } from "./components/BlueButton";
 import { GrayButton } from "./components/GrayButton";
 import { logger } from "@/utils/logger";
 import { useTranslation } from "react-i18next";
 import { LanguageSelect } from "@/components/LanguageSelect";
+import { initialize } from "@/hooks/providers/ssh/sshSync";
 
 export const Home = () => {
   const { t } = useTranslation();
@@ -52,6 +53,11 @@ export const Home = () => {
   const [isConfigLoaded, setIsConfigLoaded] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorContent, setErrorContent] = useState<string | null>(null);
+  const [isFirstUse, setIsFirstUse] = useState(true);
+
+  // SSH auto-connect state
+  const [sshConnectStatus, setSshConnectStatus] = useState<"idle" | "connecting" | "error">("idle");
+  const [sshConnectError, setSshConnectError] = useState<string | null>(null);
 
   const isTokenValid = useCloudStore((state) => state.isTokenValid);
   const activeProvider = useCloudStore((state) => state.activeProvider);
@@ -66,18 +72,85 @@ export const Home = () => {
     const init = async () => {
       const settings = await loadSettings();
 
-      if (settings) {
-        const pathStillExists = await fsExists(settings.vaultPath);
-        if (pathStillExists) {
+      if (settings && settings.vaultPath) {
+        const needsVaultPath = settings.provider === "local" || settings.provider === "git";
+        if (!needsVaultPath || (await fsExists(settings.vaultPath))) {
           setVaultPath(settings.vaultPath);
-          setActiveProvider(settings.provider);
+          if (settings.provider !== "ssh") {
+            setActiveProvider(settings.provider);
+          }
         }
       }
+
       setIsConfigLoaded(true);
       logger.debug("Configuracoes carregadas");
     };
     if (isDesktop) init();
   }, [setActiveProvider, setVaultPath]);
+
+  useEffect(() => {
+    if (currentStep !== 1 || !isDesktop) return;
+
+    let mounted = true;
+
+    const connect = async () => {
+      const settings = await loadSettings();
+      if (!mounted) return;
+
+      const wasSsh = settings?.provider === "ssh" && settings?.config;
+      const alreadyActive = activeProvider === "ssh";
+
+      if (wasSsh && !alreadyActive) {
+        setSshConnectStatus("connecting");
+        setSshConnectError(null);
+
+        try {
+          await initialize(settings.config!);
+          if (!mounted) return;
+          setActiveProvider("ssh");
+          setSshConnectStatus("idle");
+          setSshConnectError(null);
+        } catch (e) {
+          if (!mounted) return;
+          logger.error("Falha ao auto-conectar SSH", e);
+          setSshConnectError(t("ssh.reconnectFailed"));
+          setSshConnectStatus("error");
+        }
+      }
+    };
+
+    connect();
+
+    return () => { mounted = false; };
+  }, [currentStep, isDesktop, activeProvider, t]);
+
+  // Limpa erro SSH quando conecta com sucesso (via SshSteps manual)
+  useEffect(() => {
+    if (activeProvider === "ssh") {
+      setSshConnectError(null);
+      setSshConnectStatus("idle");
+    }
+  }, [activeProvider]);
+
+  useEffect(() => {
+    if (currentStep !== 2 || !activeProvider) {
+      setIsFirstUse(false);
+      return;
+    }
+
+    let active = true;
+
+    exists().then((vaultExists) => {
+      if (active) setIsFirstUse(vaultExists === false);
+    }).catch((error) => {
+      logger.error("Falha ao verificar se o cofre existe", error);
+      if (active) setIsFirstUse(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [currentStep, activeProvider, exists]);
 
   const nextStep = () => {
     setDirection(1);
@@ -161,10 +234,15 @@ export const Home = () => {
     }
   };
 
-  const canContinue =
-    (isConfigLoaded && activeProvider === "local" && vaultPath !== null) ||
-    (isConfigLoaded && activeProvider === "git" && vaultPath !== null) ||
-    (activeProvider === "google" && isTokenValid);
+  const isSshConnecting = sshConnectStatus === "connecting";
+
+  const canContinue = !isSshConnecting && activeProvider
+    ? STORAGE_PROVIDERS[activeProvider].canContinue({
+        isConfigLoaded,
+        isTokenValid,
+        vaultPath,
+      })
+    : false;
 
   return (
     <div className="nexus-home relative h-full overflow-hidden text-primary">
@@ -214,19 +292,37 @@ export const Home = () => {
         {currentStep === 1 && (
           <Step key="step1" direction={direction}>
             <div className="flex flex-col items-center gap-[10px]">
+              {sshConnectStatus === "connecting" && (
+                <div className="w-full max-w-[384px] mb-2 p-3 border border-line-focus bg-surface-low text-primary text-sm flex items-center gap-2 animate-slide-down">
+                  <svg className="flex-shrink-0 w-5 h-5 text-brand animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
+                    <path d="M12 2a10 10 0 0 1 10 10" strokeOpacity="1" strokeLinecap="round" />
+                  </svg>
+                  <div className="flex-1">
+                    <p className="font-medium">{t("ssh.reconnectingTitle")}</p>
+                    <p className="text-faint text-xs">{t("ssh.reconnectingHint")}</p>
+                  </div>
+                </div>
+              )}
+              {sshConnectError && sshConnectStatus !== "idle" && (
+                <div className="w-full max-w-[384px] mb-2 p-3 border border-line-strong bg-surface-low text-primary text-sm flex items-start gap-2 animate-slide-down">
+                  <AlertCircle className="text-warning" />
+                  <div className="flex-1">
+                    <p className="font-medium text-warning">{t("ssh.reconnectFailedTitle")}</p>
+                    <p className="text-faint">{sshConnectError}</p>
+                  </div>
+                </div>
+              )}
               <div className="w-full max-w-[384px] flex flex-col gap-[10px] items-start">
-                {CLOUD_OPTIONS.map((option) => {
+                {Object.values(STORAGE_PROVIDERS).map((option) => {
                   const platform = isDesktop ? "desktop" : "web";
 
-                  if (!option.type.includes(platform)) {
+                  if (!option.type.some((supportedPlatform) => supportedPlatform === platform)) {
                     return null;
                   }
 
-                  const cloudOptionText = option.id === "local"
-                    ? { title: t("cloud.local.title"), subtitle: t("cloud.local.subtitle") }
-                    : option.id === "git"
-                      ? { title: t("cloud.git.title"), subtitle: t("cloud.git.subtitle") }
-                      : { title: t("cloud.google.title"), subtitle: t("cloud.google.subtitle") };
+                  const isAutoConnecting = sshConnectStatus === "connecting";
+                  const isSshCard = option.id === "ssh";
 
                   return (
                     <IconButton
@@ -240,8 +336,10 @@ export const Home = () => {
                           className="text-muted"
                         />
                       }
-                      title={cloudOptionText.title}
-                      subtitle={cloudOptionText.subtitle}
+                      title={t(option.titleKey)}
+                      subtitle={t(option.subtitleKey)}
+                      isLoading={isSshCard && isAutoConnecting}
+                      disabled={isAutoConnecting && !isSshCard}
                     />
                   );
                 })}
@@ -250,9 +348,9 @@ export const Home = () => {
                 <BlueButton
                   text={t("home.next")}
                   onClick={nextStep}
-                  disabled={!canContinue}
+                  disabled={!canContinue || isSshConnecting}
                 />
-                <GrayButton text={t("home.previous")} onClick={prevStep} />
+                <GrayButton text={t("home.previous")} onClick={prevStep} disabled={isSshConnecting} />
               </div>
             </div>
           </Step>
@@ -260,6 +358,15 @@ export const Home = () => {
         {currentStep === 2 && !isLoading && (
           <Step key="step2" direction={direction}>
             <div className="flex w-[min(384px,calc(100vw-32px))] flex-col items-center gap-4">
+              {isFirstUse && (
+                <div className="w-full max-w-[384px] mb-2 p-3 border border-line-strong bg-surface-low text-primary text-sm flex items-start gap-2 animate-slide-down">
+                  <AlertCircle className="text-warning" />
+                  <div className="flex-1">
+                    <p className="font-medium text-warning">{t("home.firstPasswordWarning")}</p>
+                    <p className="text-primary/80">{t("home.firstPasswordHint")}</p>
+                  </div>
+                </div>
+              )}
               <div className="flex w-full flex-col items-start">
                 <p className="mb-1.5 text-sm font-bold">{t("home.masterPassword")}</p>
                 <Input

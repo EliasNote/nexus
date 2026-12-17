@@ -7,8 +7,10 @@ import {
   Loader2,
   X,
 } from "lucide-react";
-import { useGitRepository } from "@/hooks/providers/git/useGitRepository";
-import { useStorageSync } from "@/hooks/useStorageSync";
+import {
+  checkGitRepo,
+  initializeGitRepo,
+} from "@/hooks/providers/git/gitSync";
 import { formatGitHubRemoteUrl } from "@/utils/utils";
 import { useCloudStore } from "@/hooks/useCloudStore";
 import { saveSettings } from "@/config/settingsStore";
@@ -31,10 +33,9 @@ export const GitSteps = ({
   const [remoteUrl, setRemoteUrl] = useState("");
   const [error, setError] = useState("");
   const [directory, setDirectory] = useState("");
-  const setVaultPath = useCloudStore.getState().setVaultPath;
-
-  const gitRepository = useGitRepository();
-  const { connect } = useStorageSync();
+  const [isLoading, setIsLoading] = useState(false);
+  const setVaultPath = useCloudStore((state) => state.setVaultPath);
+  const setActiveProvider = useCloudStore((state) => state.setActiveProvider);
 
   const selectDirectory = async () => {
     setError("");
@@ -50,10 +51,15 @@ export const GitSteps = ({
 
       setVaultPath(selected);
       setDirectory(selected);
-      await saveSettings(selected, "git");
+      await saveSettings("git", selected, null);
 
-      const connected = await connect("git");
-      setStep(connected ? "success" : "github");
+      const status = await checkGitRepo(selected);
+      if (status.isGitRepo) {
+        setActiveProvider("git");
+        setStep("success");
+      } else {
+        setStep("github");
+      }
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -74,20 +80,30 @@ export const GitSteps = ({
       return;
     }
 
+    const targetDirectory = directory || useCloudStore.getState().vaultPath;
+    if (!targetDirectory) {
+      setError(t("git.selectFolderError"));
+      setStep("error");
+      return;
+    }
+
     setStep("loading");
+    setIsLoading(true);
     setError("");
 
     try {
-      await gitRepository.initialize!(
+      await initializeGitRepo(
+        targetDirectory,
         formatGitHubRemoteUrl(remoteUrl),
       );
 
-      const connected = await connect("git");
+      const status = await checkGitRepo(targetDirectory);
 
-      if (!connected) {
+      if (!status.isGitRepo) {
         throw new Error(t("git.validateError"));
       }
 
+      setActiveProvider("git");
       setStep("success");
     } catch (cause) {
       setError(
@@ -97,6 +113,8 @@ export const GitSteps = ({
       );
 
       setStep("error");
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -152,7 +170,7 @@ export const GitSteps = ({
 
             <button
               onClick={connectRepository}
-              disabled={gitRepository.isLoading}
+              disabled={isLoading}
               className="home-primary-action w-full cursor-pointer bg-brand px-4 py-3 text-sm font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {t("git.configure")}

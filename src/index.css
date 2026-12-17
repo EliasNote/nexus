@@ -214,6 +214,21 @@ input::-webkit-credentials-auto-fill-button {
     --vignette: 236, 236, 239;
 }
 
+@keyframes slide-down {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-slide-down {
+    animation: slide-down 0.2s ease-out;
+}
+
 body { margin: 0; background: var(--canvas); color: var(--text-primary); }
 .glitch-outer { background: radial-gradient(circle, rgba(var(--vignette), 0) 60%, rgba(var(--vignette), 1) 100%); }
 .glitch-center { background: radial-gradient(circle, rgba(var(--vignette), 0.9) 0%, rgba(var(--vignette), 0) 60%); }
@@ -307,6 +322,11 @@ body { margin: 0; background: var(--canvas); color: var(--text-primary); }
 :root[data-theme="light"] .nexus-home button.home-neutral-surface:focus-visible {
     outline: 2px solid #71717a;
     outline-offset: 3px;
+}
+
+.nexus-home button.home-neutral-surface:disabled {
+  border-color: var(--line-strong);  /* #3f3f46 no dark mode */
+  opacity: 0.85;
 }
 
 :root[data-theme="light"] .nexus-home .home-secondary-action {

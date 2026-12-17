@@ -1,6 +1,5 @@
-import { GitFork, HardDrive, Server, Globe, CreditCard, FileText, type LucideIcon } from "lucide-react";
+import { Globe, CreditCard, FileText, type LucideIcon } from "lucide-react";
 import { CREDENTIAL_TYPES, type CredentialType } from "@/utils/vault";
-import type { CloudOption } from "@/utils/types";
 
 export interface CredentialMenuOption {
   type: CredentialType;
@@ -27,30 +26,6 @@ export const CrendetialTypes = {
   card: CARD_TYPE,
   note: NOTE_TYPE,
 };
-
-export const CLOUD_OPTIONS: CloudOption[] = [
-  {
-    id: "local",
-    title: "ARMAZENAMENTO LOCAL",
-    subtitle: "Salvar o cofre no dispositivo",
-    type: ["desktop"],
-    icon: HardDrive,
-  },
-  {
-    id: "git",
-    title: "GIT",
-    subtitle: "Usar cofre do Git",
-    type: ["desktop"],
-    icon: GitFork,
-  },
-  {
-    id: "google",
-    title: "GOOGLE DRIVE",
-    subtitle: "Usar cofre do Google Drive",
-    type: ["web"],
-    icon: Server,
-  },
-];
 
 export const REUSED_GROUP_COLORS = [
   "border-cyan-400/20 bg-cyan-900/10 text-cyan-200 [[data-theme=light]_&]:text-cyan-900",

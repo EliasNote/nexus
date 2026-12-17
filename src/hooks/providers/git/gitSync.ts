@@ -213,3 +213,16 @@ export async function syncGitRepo(
     message: "Sincronização Git concluída.",
   };
 }
+
+export async function initializeGitRepo(
+  directory: string,
+  remoteUrl: string,
+): Promise<void> {
+  const status = await checkGitRepo(directory);
+
+  if (!status.isGitRepo) {
+    await initGitRepo(directory);
+  }
+
+  await setGitRemote(directory, remoteUrl);
+}

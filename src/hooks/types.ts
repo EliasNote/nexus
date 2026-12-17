@@ -3,26 +3,15 @@ import type {
   EncryptedVault,
   VaultSummarizedData,
 } from "@/utils/vault";
+import type { STORAGE_PROVIDERS } from "./providers/registry";
 
-export type StorageProvider =
-  | "google"
-  | "local"
-  | "git"
-  | null;
+export type StorageProvider = keyof typeof STORAGE_PROVIDERS | null;
 
 export interface AuthSession {
   isAuthenticated: boolean;
   connect(): Promise<string | null>;
   refresh(): Promise<string | null>;
   disconnect(): void;
-}
-
-export interface GitRepository {
-  directory: string | null;
-  remoteUrl?: string;
-  isGitRepo(): Promise<boolean>;
-  initialize(remoteUrl: string): Promise<void>;
-  sync(): Promise<void>;
 }
 
 export type VaultMetadata = {
@@ -33,13 +22,19 @@ export type VaultMetadata = {
 };
 
 export interface VaultStorage {
-  exists(): Promise<string | null>;
-  isRepo?(): Promise<boolean>;
-  isLoading?: boolean;
-  initialize?(remoteUrl: string): Promise<void>;
+  exists(): Promise<boolean>;
   download(): Promise<EncryptedVault>;
   upload(vault: EncryptedVault): Promise<void>;
   delete(): Promise<void>;
+  disconnect?(): Promise<void> | void;
+}
+
+export interface SSHConfig {
+  host: string;
+  username: string;
+  path: string;
+  password?: string;
+  privateKeyPath?: string;
 }
 
 export type CloudState = {

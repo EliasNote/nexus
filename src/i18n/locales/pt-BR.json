@@ -29,7 +29,9 @@
     "incorrectPassword": "Senha incorreta ou cofre corrompido.",
     "unexpectedSyncError": "Erro inesperado ao sincronizar com o cofre.",
     "cloudVaultReadError": "O arquivo do cofre no Google Drive está corrompido ou em formato inválido.",
-    "vaultReadError": "Não foi possível carregar o arquivo do cofre."
+    "vaultReadError": "Não foi possível carregar o arquivo do cofre.",
+    "firstPasswordWarning": "Alerta!",
+    "firstPasswordHint": "No primeiro acesso ao aplicativo, a senha inserida será a definitava para desbloqueio posteriores."
   },
   "cloud": {
     "local": {
@@ -39,6 +41,10 @@
     "git": {
       "title": "GIT",
       "subtitle": "Usar cofre do Git"
+    },
+    "ssh": {
+      "title": "SSH",
+      "subtitle": "Usar cofre via SSH"
     },
     "google": {
       "title": "GOOGLE DRIVE",
@@ -62,6 +68,31 @@
     "enterUrlError": "Informe o link do repositório do GitHub.",
     "validateError": "Não foi possível validar o repositório Git.",
     "configureError": "Não foi possível configurar o repositório."
+  },
+  "ssh": {
+    "title": "Conexão via SSH",
+    "close": "Fechar",
+    "host": "000.000.0.00",
+    "username": "Usuário",
+    "password": "Senha",
+    "path": "/home/usuario/repositorio.git",
+    "privateKeyPath": "/home/usuario/.ssh/id_rsa",
+    "notRepository": "Essa pasta ainda não é um repositório Git. Crie um repositório no GitHub e cole o link abaixo.",
+    "repositoryUrl": "https://github.com/usuario/repositorio.git",
+    "configure": "Conectar",
+    "connected": "Conectado",
+    "tryAgain": "Tentar novamente",
+    "errorFields": "Preencha todos os campos obrigatórios.",
+    "errorConnection": "Não foi possível conectar ao repositório via SSH.",
+    "loading": "Conectando...",
+    "success": "Conexão bem-sucedida.",
+    "reconnectFailedTitle": "Falha na reconexão SSH",
+    "reconnectFailed": "Não foi possível reconectar ao servidor SSH. Verifique sua conexão e preencha os dados novamente se desejar.",
+    "reconnectingTitle": "Reconectando automaticamente via SSH...",
+    "reconnectingHint": "Aguarde enquanto restauramos sua conexão segura."
+  },
+  "common": {
+    "dismiss": "Dispensar"
   },
   "dashboard": {
     "allItems": "TODOS OS ITENS",
