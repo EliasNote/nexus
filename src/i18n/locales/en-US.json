@@ -91,7 +91,18 @@
     "reconnectFailedTitle": "SSH reconnection failed",
     "reconnectFailed": "Could not reconnect to SSH server. Check your connection and fill in the details again if desired.",
     "reconnectingTitle": "Auto-reconnecting via SSH...",
-    "reconnectingHint": "Please wait while we restore your secure connection."
+    "reconnectingHint": "Please wait while we restore your secure connection.",
+    "configHint": "Fill in the SSH server details. After connecting, you can browse and choose the vault folder.",
+    "backToConfig": "Back to configuration",
+    "goBack": "Back",
+    "goForward": "Forward",
+    "errorListing": "Error listing folder",
+    "emptyFolder": "Empty folder",
+    "useThisFolder": "Use this folder",
+    "selectFolder": "Select folder",
+    "connectionFailed": "Connection failed",
+    "connectedSuccess": "Connected successfully!",
+    "folderSelected": "Folder selected: {{path}}"
   },
   "common": {
     "optional": "Optional",

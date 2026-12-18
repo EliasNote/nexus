@@ -1,4 +1,4 @@
-import type { SSHConfig, VaultStorage } from "@/hooks/types";
+import type { SSHConfig, SshEntry, VaultStorage } from "@/hooks/types";
 import { logger } from "@/utils/logger";
 import type { EncryptedVault } from "@/utils/vault";
 import { invoke } from '@tauri-apps/api/core';
@@ -24,6 +24,33 @@ export async function initialize (config: SSHConfig): Promise<void> {
     throw error;
   }
 };
+
+export async function listSshDir(path: string): Promise<SshEntry[]> {
+  try {
+    return await invoke("ssh_list_dir", { path: path });
+  } catch (e) {
+    logger.error("Erro no SSH ao listar os arquivos e diretórios", e);
+    throw e;
+  }
+}
+
+export async function setSshPath(path: string): Promise<void> {
+  try {
+    return await invoke("ssh_set_path", { path: path });
+  } catch (e) {
+    logger.error("Erro ao definir path no SSH", e);
+    throw e;
+  }
+}
+
+export async function getSshHomeDir(): Promise<string | null> {
+  try {
+    return await invoke("ssh_home_dir");
+  } catch (e) {
+    logger.error("Erro ao solicitar diretório base no SSH", e);
+    throw e;
+  }
+}
 
 export const sshStorage: VaultStorage = {
   async download (): Promise<EncryptedVault> {

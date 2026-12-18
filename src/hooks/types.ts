@@ -4,6 +4,21 @@ import type {
   VaultSummarizedData,
 } from "@/utils/vault";
 import type { STORAGE_PROVIDERS } from "./providers/registry";
+import type {
+  SshEntry,
+  SshEntryExtended,
+  SshListDirResponse,
+  SshFileBrowserState,
+  SshFileAction,
+  SshContextMenuItem,
+  SshFileOperationOptions,
+  SshOperationResult,
+  SshFileBrowserProps,
+  UseSshFsReturn,
+  SshKeyboardShortcut,
+  SshIconMap,
+  SshConnectionStatus,
+} from "./providers/ssh/sshFsTypes";
 
 export type StorageProvider = keyof typeof STORAGE_PROVIDERS | null;
 
@@ -36,6 +51,22 @@ export interface SSHConfig {
   password?: string;
   privateKeyPath?: string;
 }
+
+export type {
+  SshEntry,
+  SshEntryExtended,
+  SshListDirResponse,
+  SshFileBrowserState,
+  SshFileAction,
+  SshContextMenuItem,
+  SshFileOperationOptions,
+  SshOperationResult,
+  SshFileBrowserProps,
+  UseSshFsReturn,
+  SshKeyboardShortcut,
+  SshIconMap,
+  SshConnectionStatus,
+};
 
 export type CloudState = {
   activeProvider: StorageProvider;
