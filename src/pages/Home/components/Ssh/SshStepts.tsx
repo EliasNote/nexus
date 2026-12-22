@@ -67,6 +67,7 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
 
   // Formulário de conexão
   const [host, setHost] = useState("");
+  const [port, setPort] = useState("20");
   const [username, setUsername] = useState("");
   const [path, setPath] = useState("");
   const [password, setPassword] = useState("");
@@ -98,6 +99,7 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
       const settings = await loadSettings();
       if (settings?.config) {
         setHost(settings.config.host ?? "");
+        setPort(settings.config.port ?? port);
         setUsername(settings.config.username ?? "");
         setPath(settings.config.path ?? "");
         setPrivateKeyPath(settings.config.privateKeyPath ?? "");
@@ -166,11 +168,12 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
     [fetchDirectory, t],
   );
 
-  const connectSSH = async (e?: React.FormEvent) => {
+  const connectSSH = async (e?: React.SubmitEvent<HTMLFormElement>) => {
     e?.preventDefault();
     setError("");
 
     const trimmedHost = host.trim();
+    const trimmedPort = port.trim();
     const trimmedUser = username.trim();
     const hasCustomPath = path.trim().length > 0;
     const initialPath = hasCustomPath ? normalizeSshPath(path) : ".";
@@ -182,6 +185,7 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
 
     const config = {
       host: trimmedHost,
+      port: trimmedPort,
       username: trimmedUser,
       path: initialPath,
       password: password || undefined,
@@ -343,6 +347,7 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
 
     const finalConfig = {
       host: host.trim(),
+      port: port.trim(),
       username: username.trim(),
       path: finalPath,
       password: password || undefined,
@@ -437,17 +442,34 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
               {t("ssh.configHint")}
             </p>
 
-            <div className="space-y-1">
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-muted">
-                Host *
-              </label>
-              <input
-                value={host}
-                onChange={(event) => setHost(event.target.value)}
-                placeholder={t("ssh.host")}
-                autoFocus
-                className="w-full border border-line-strong bg-surface px-3 py-2.5 text-sm text-primary outline-none placeholder:text-faint focus:border-line-focus"
-              />
+            <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-3">
+              <div className="space-y-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-muted">
+                  Host *
+                </label>
+                <input
+                  value={host}
+                  onChange={(event) => setHost(event.target.value)}
+                  placeholder={t("ssh.host")}
+                  autoFocus
+                  className="w-full border border-line-strong bg-surface px-3 py-2.5 text-sm text-primary outline-none placeholder:text-faint focus:border-line-focus"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-muted">
+                  {t("ssh.port")}
+                </label>
+                <input
+                  value={port}
+                  onChange={(event) => setPort(event.target.value)}
+                  type="number"
+                  min="1"
+                  defaultValue="20"
+                  placeholder="20"
+                  aria-label={t("ssh.port")}
+                  className="w-full border border-line-strong bg-surface px-3 py-2.5 text-sm text-primary outline-none placeholder:text-faint focus:border-line-focus"
+                />
+              </div>
             </div>
 
             <div className="space-y-1">

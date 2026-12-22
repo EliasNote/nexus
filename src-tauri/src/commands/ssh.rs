@@ -92,28 +92,34 @@ fn join_sftp_file_path(folder_path: &str, filename: &str) -> String {
 pub async fn connect_ssh(
     state: State<'_, SshState>,
     host: String,
+    port: String,
     username: String,
     caminho: String,
     password: Option<String>,
     private_key_path: Option<String>,
 ) -> Result<(), String> {
-    let trimmed_host = host.trim();
-    let addr_input = if trimmed_host.contains(':') {
-        trimmed_host.to_string()
-    } else {
-        format!("{}:22", trimmed_host)
-    };
+    let host = host.trim();
+    let port = port.trim();
+    let port_number = port
+        .parse::<u16>()
+        .ok()
+        .filter(|port| *port > 0)
+        .ok_or("Informe uma porta válida entre 1 e 65535.")?;
+    if host.is_empty() {
+        return Err("Informe o endereço do servidor SSH.".into());
+    }
+    let addr_input = format!("{}:{}", host, port_number);
 
     // Resolve endereço
     let addr = addr_input
         .to_socket_addrs()
-        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("Não foi possível localizar {} na porta {}: {}", host, port_number, e))?
         .next()
-        .ok_or("Não foi possível resolver o endereço do host")?;
+        .ok_or_else(|| format!("Não foi possível localizar {} na porta {}.", host, port_number))?;
 
     // TCP connect com timeout
     let tcp = TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT)
-        .map_err(|e| format!("Timeout ou erro ao conectar: {}", e))?;
+        .map_err(|e| format!("Não foi possível conectar a {} na porta {}: {}", host, port_number, e))?;
 
     // Timeouts de read/write no socket (afeta handshake e auth)
     tcp.set_read_timeout(Some(READ_WRITE_TIMEOUT))

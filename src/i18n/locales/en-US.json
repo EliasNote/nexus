@@ -73,6 +73,7 @@
     "title": "SSH connection",
     "close": "Close",
     "host": "000.000.0.00",
+    "port": "Port",
     "username": "Username",
     "password": "Password",
     "path": "/home/user/vault.json",

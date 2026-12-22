@@ -46,6 +46,7 @@ export interface VaultStorage {
 
 export interface SSHConfig {
   host: string;
+  port: string;
   username: string;
   path: string;
   password?: string;

@@ -12,6 +12,7 @@ export async function initialize (config: SSHConfig): Promise<void> {
   try {
     await invoke("connect_ssh", {
       host: config.host,
+      port: config.port,
       username: config.username,
       caminho: config.path,
       password: config.password?.trim() || null,
