@@ -64,6 +64,8 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
 
   const [step, setStep] = useState<Step>("config");
   const [error, setError] = useState("");
+  const [hostKeyFingerprint, setHostKeyFingerprint] = useState<string | null>(null);
+  const [changedHostKeyFingerprint, setChangedHostKeyFingerprint] = useState<string | null>(null);
 
   // Formulário de conexão
   const [host, setHost] = useState("");
@@ -168,7 +170,7 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
     [fetchDirectory, t],
   );
 
-  const connectSSH = async (e?: React.SubmitEvent<HTMLFormElement>) => {
+  const connectSSH = async (e?: React.SubmitEvent<HTMLFormElement>, trustedFingerprint?: string) => {
     e?.preventDefault();
     setError("");
 
@@ -194,9 +196,22 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
 
     try {
       setStep("loading");
-      await initialize(config);
+      await initialize(config, trustedFingerprint);
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err ?? "");
+      if (detail.startsWith("HOST_KEY_UNKNOWN:")) {
+        setHostKeyFingerprint(detail.slice("HOST_KEY_UNKNOWN:".length));
+        setStep("config");
+        return;
+      }
+      if (detail.startsWith("HOST_KEY_CHANGED:")) {
+        setChangedHostKeyFingerprint(detail.slice("HOST_KEY_CHANGED:".length));
+        setError(isEn
+          ? "The SSH host key has changed. Connection was blocked. Verify the new fingerprint with your server administrator."
+          : "A chave SSH do servidor mudou. A conexão foi bloqueada. Confirme a nova fingerprint com o administrador do servidor.");
+        setStep("error");
+        return;
+      }
       setError(detail || t("ssh.errorConnection"));
       setStep("error");
       return;
@@ -392,6 +407,37 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
           step === "browser" ? "h-[min(640px,88vh)] max-w-4xl" : "max-w-md"
         }`}
       >
+        {changedHostKeyFingerprint && (
+          <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/60 p-4" role="alertdialog" aria-modal="true" aria-labelledby="ssh-host-key-changed-title">
+            <div className="w-full max-w-md border border-line-strong bg-surface p-5 text-primary shadow-2xl">
+              <h3 id="ssh-host-key-changed-title" className="font-bold text-danger">{t("ssh.hostKeyChangedTitle")}</h3>
+              <p className="mt-3 text-sm text-muted">{isEn ? `The key presented by ${host}:${port} differs from the saved key. Connection is blocked. Verify this fingerprint with your server administrator.` : `A chave apresentada por ${host}:${port} é diferente da chave salva. A conexão foi bloqueada. Confirme esta fingerprint com o administrador do servidor.`}</p>
+              <details className="mt-3 text-xs text-muted">
+                <summary className="cursor-pointer">{isEn ? "Technical details" : "Detalhes técnicos"}</summary>
+                <p className="mt-2">{host}:{port}</p>
+                <code className="mt-2 block break-all border border-line bg-surface-low p-3">SHA256 (hex): {changedHostKeyFingerprint}</code>
+              </details>
+              <button type="button" onClick={() => setChangedHostKeyFingerprint(null)} className="mt-5 w-full cursor-pointer border border-line-strong px-3 py-2 text-sm">{isEn ? "Close" : "Fechar"}</button>
+            </div>
+          </div>
+        )}
+        {hostKeyFingerprint && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="ssh-host-key-title">
+            <div className="w-full max-w-md border border-line-strong bg-surface p-5 text-primary shadow-2xl">
+              <div className="flex items-center gap-2 text-warning"><ShieldCheck size={20} /><h3 id="ssh-host-key-title" className="font-bold">{isEn ? "Unknown SSH host key" : "Chave SSH desconhecida"}</h3></div>
+              <p className="mt-3 text-sm text-muted">{isEn ? `First connection to ${host}:${port}. Verify this fingerprint with your server administrator before trusting it.` : `Primeira conexão com ${host}:${port}. Confirme esta impressão digital com o administrador antes de confiar.`}</p>
+              <details className="mt-3 text-xs text-muted">
+                <summary className="cursor-pointer">{isEn ? "Technical details" : "Detalhes técnicos"}</summary>
+                <p className="mt-2">{host}:{port}</p>
+                <code className="mt-2 block break-all border border-line bg-surface-low p-3">SHA256 (hex): {hostKeyFingerprint}</code>
+              </details>
+              <div className="mt-5 flex justify-end gap-2">
+                <button type="button" onClick={() => setHostKeyFingerprint(null)} className="cursor-pointer border border-line-strong px-3 py-2 text-sm">{isEn ? "Cancel" : "Cancelar"}</button>
+                <button type="button" onClick={() => { const fingerprint = hostKeyFingerprint; setHostKeyFingerprint(null); void connectSSH(undefined, fingerprint); }} className="cursor-pointer bg-brand px-3 py-2 text-sm font-bold text-white">{isEn ? "Continue to this server" : "Conectar a este servidor"}</button>
+              </div>
+            </div>
+          </div>
+        )}
         {/* Cabeçalho do modal */}
         <div className="flex shrink-0 items-center justify-between border-b border-line bg-surface px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">

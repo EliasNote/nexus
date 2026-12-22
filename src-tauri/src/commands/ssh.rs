@@ -1,5 +1,5 @@
 use serde::Serialize;
-use ssh2::{Session, Sftp};
+use ssh2::{CheckResult, HashType, KnownHostFileKind, Session, Sftp};
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
@@ -97,6 +97,7 @@ pub async fn connect_ssh(
     caminho: String,
     password: Option<String>,
     private_key_path: Option<String>,
+    trusted_fingerprint: Option<String>,
 ) -> Result<(), String> {
     let host = host.trim();
     let port = port.trim();
@@ -132,6 +133,55 @@ pub async fn connect_ssh(
 
     // Handshake
     sess.handshake().map_err(|e| e.to_string())?;
+
+    // Trust on first use: never authenticate before checking the server identity.
+    let (server_key, key_type) = sess.host_key().ok_or("O servidor não apresentou uma chave SSH.")?;
+    let fingerprint = sess.host_key_hash(HashType::Sha256)
+        .ok_or("Não foi possível calcular a fingerprint da chave SSH.")?
+        .iter().map(|byte| format!("{:02x}", byte)).collect::<String>();
+    let known_hosts_path = std::env::var("USERPROFILE")
+        .or_else(|_| std::env::var("HOME"))
+        .map(PathBuf::from)
+        .map(|home| home.join(".ssh").join("known_hosts"))
+        .map_err(|_| "Não foi possível localizar a pasta pessoal para known_hosts.".to_string())?;
+    let mut known_hosts = sess.known_hosts().map_err(|e| format!("Não foi possível abrir known_hosts: {}", e))?;
+    if known_hosts_path.exists() {
+        known_hosts.read_file(&known_hosts_path, KnownHostFileKind::OpenSSH)
+            .map_err(|e| format!("Não foi possível ler known_hosts: {}", e))?;
+    }
+    match known_hosts.check_port(host, port_number, server_key) {
+        CheckResult::Match => {}
+        CheckResult::Mismatch => {
+            if trusted_fingerprint.as_deref() != Some(fingerprint.as_str()) {
+                return Err(format!("HOST_KEY_CHANGED:{}", fingerprint));
+            }
+            let known_name = if port_number == 22 { host.to_string() } else { format!("[{}]:{}", host, port_number) };
+            let old_entries = known_hosts.hosts().map_err(|e| format!("Não foi possível ler entradas known_hosts: {}", e))?;
+            for old_entry in old_entries {
+                if old_entry.name() == Some(known_name.as_str()) {
+                    known_hosts.remove(&old_entry).map_err(|e| format!("Não foi possível substituir a chave SSH: {}", e))?;
+                }
+            }
+            known_hosts.add(&known_name, server_key, host, key_type.into())
+                .map_err(|e| format!("Não foi possível registrar a nova chave SSH: {}", e))?;
+            known_hosts.write_file(&known_hosts_path, KnownHostFileKind::OpenSSH)
+                .map_err(|e| format!("Não foi possível salvar known_hosts: {}", e))?;
+        }
+        CheckResult::NotFound => {
+            if trusted_fingerprint.as_deref() != Some(fingerprint.as_str()) {
+                return Err(format!("HOST_KEY_UNKNOWN:{}", fingerprint));
+            }
+            if let Some(parent) = known_hosts_path.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| format!("Não foi possível criar .ssh: {}", e))?;
+            }
+            let known_host_name = if port_number == 22 { host.to_string() } else { format!("[{}]:{}", host, port_number) };
+            known_hosts.add(&known_host_name, server_key, host, key_type.into())
+                .map_err(|e| format!("Não foi possível registrar a chave SSH: {}", e))?;
+            known_hosts.write_file(&known_hosts_path, KnownHostFileKind::OpenSSH)
+                .map_err(|e| format!("Não foi possível salvar known_hosts: {}", e))?;
+        }
+        CheckResult::Failure => return Err("Não foi possível verificar a chave SSH do servidor.".into()),
+    }
 
     if let Some(pass) = password.filter(|p| !p.is_empty()) {
         sess.userauth_password(&username, &pass)

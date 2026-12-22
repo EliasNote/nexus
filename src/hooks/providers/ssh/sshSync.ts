@@ -3,7 +3,7 @@ import { logger } from "@/utils/logger";
 import type { EncryptedVault } from "@/utils/vault";
 import { invoke } from '@tauri-apps/api/core';
 
-export async function initialize (config: SSHConfig): Promise<void> {
+export async function initialize (config: SSHConfig, trustedFingerprint?: string): Promise<void> {
 
   if (!config.host || !config.username || !config.path) {
       throw new Error("Missing required SSH configuration fields.");
@@ -17,6 +17,7 @@ export async function initialize (config: SSHConfig): Promise<void> {
       caminho: config.path,
       password: config.password?.trim() || null,
       privateKeyPath: config.privateKeyPath?.trim() || null,
+      trustedFingerprint: trustedFingerprint ?? null,
     });
 
     logger.info("SSH connection established");
