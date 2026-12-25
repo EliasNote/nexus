@@ -35,7 +35,7 @@ pub async fn connect_ssh(
         .ok_or("Não foi possível resolver o endereço do host")?;
 
     // TCP connect com timeout
-    let mut tcp = TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT)
+    let tcp = TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT)
         .map_err(|e| format!("Timeout ou erro ao conectar: {}", e))?;
 
     // Timeouts de read/write no socket (afeta handshake e auth)

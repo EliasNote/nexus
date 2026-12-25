@@ -1,3 +1,14 @@
+export const VERSION = "2.0.0";
+export const CIPHER = "AES-256-GCM";
+export const KDF_NAME = "Argon2id" as const;
+export const KEY_ACCESS_METHODS = {
+  MASTER_PASSWORD: "master_password",
+  RECOVERY_KEY: "recovery_key",
+} as const;
+
+export type KeyAccessMethodType =
+  (typeof KEY_ACCESS_METHODS)[keyof typeof KEY_ACCESS_METHODS]
+
 export const CREDENTIAL_TYPES = {
   LOGIN: "login",
   CARD: "card",
@@ -86,8 +97,7 @@ export interface EncryptedData {
   ciphertext: string;
 }
 
-export interface KdfConfig {
-  salt: string;
+export interface Argon2idParameters {
   memory: number;
   iterations: number;
   parallelism: number;
@@ -95,11 +105,20 @@ export interface KdfConfig {
   outputType: "binary";
 }
 
-export interface Vault {
-  version: string;
-  autoSaveInterval: number;
+export interface KdfConfig {
+  name: typeof KDF_NAME;
+  salt: string;
+  parameters: Argon2idParameters;
+}
+
+export interface KeyAccessMethod {
+  type: KeyAccessMethodType;
   kdf: KdfConfig;
   encrypted_dek: EncryptedData;
+}
+
+export interface Vault {
+  autoSaveInterval: number;
   directories: EncryptedData;
   credentials: {
     [uuid: string]: EncryptedData;
@@ -108,6 +127,7 @@ export interface Vault {
 
 export interface EncryptedVault {
   version: string;
-  kdf: KdfConfig;
-  encrypted_vault: EncryptedData;
+  cipher: string;
+  vault: EncryptedData;
+  key_slots: KeyAccessMethod[];
 }

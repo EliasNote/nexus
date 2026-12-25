@@ -1,14 +1,9 @@
-import type { Vault, KdfConfig, EncryptedData } from "@/utils/vault";
+import type { Vault, EncryptedData } from "@/utils/vault";
 
-export const version = "1.0.0";
-
-export const getBaseVault = async (kdf: KdfConfig, encrypted_dek: EncryptedData, directories: EncryptedData): Promise<Vault> => {
+export const getInitialVault = async (directories: EncryptedData, credentials: { [uuid: string]: EncryptedData }): Promise<Vault> => {
   return {
-    version: version,
     autoSaveInterval: 60000,
-    kdf: kdf,
-    encrypted_dek: encrypted_dek,
     directories: directories,
-    credentials: {},
+    credentials: credentials,
   };
 };
