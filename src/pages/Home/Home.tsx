@@ -58,6 +58,7 @@ export const Home = () => {
   const [recoveryPhrase, setRecoveryPhrase] = useState<string | null>(null);
   const [recoveryPhraseCopied, setRecoveryPhraseCopied] = useState(false);
   const [recoveryPhraseCopyError, setRecoveryPhraseCopyError] = useState(false);
+  const [language, setLanguage] = useState("en");
 
   // SSH auto-connect state
   const [sshConnectStatus, setSshConnectStatus] = useState<"idle" | "connecting" | "error">("idle");
@@ -215,7 +216,7 @@ export const Home = () => {
         setVault(vault);
       } else {
         logger.debug("Vault inexistente, inicializando novo cofre");
-        const { vault, encryptedVault, recoveryPhrase } = await getCryptoService().setupInitialVault(password);
+        const { vault, encryptedVault, recoveryPhrase } = await getCryptoService().setupInitialVault(password, language);
         await upload(encryptedVault);
         setEncryptedVault(encryptedVault);
         setVault(vault);
@@ -286,7 +287,7 @@ export const Home = () => {
         classname="home-wallpaper fixed inset-0 z-0 pointer-events-none"
       />
       <div className="absolute right-5 top-5 z-20 flex items-center gap-2">
-        <LanguageSelect />
+        <LanguageSelect setLanguage={setLanguage} />
         <button
           type="button"
           aria-label={themeLabel}

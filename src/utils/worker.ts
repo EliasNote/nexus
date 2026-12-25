@@ -21,7 +21,8 @@ import { ZxcvbnFactory } from "@zxcvbn-ts/core";
 import { getInitialVault } from "./initialVault";
 import { logger } from "./logger";
 import * as bip39 from '@scure/bip39';
-import { wordlist } from '@scure/bip39/wordlists/portuguese.js';
+import { wordlist as wordlist_pt } from '@scure/bip39/wordlists/portuguese.js';
+import { wordlist as wordlist_en } from '@scure/bip39/wordlists/english.js';
 
 let DEK: CryptoKey | null = null;
 
@@ -262,13 +263,13 @@ const cryptoService = {
     return verifyWeak(password);
   },
 
-  async setupInitialVault(password: string): Promise<{ vault: Vault; encryptedVault: EncryptedVault, recoveryPhrase: string }> {
+  async setupInitialVault(password: string, language: string): Promise<{ vault: Vault; encryptedVault: EncryptedVault, recoveryPhrase: string }> {
     DEK = null;
 
     const saltBase64Pass = base64ToUint8Array(uint8ArrayToBase64(crypto.getRandomValues(new Uint8Array(16))));
     const saltBase64Reco = base64ToUint8Array(uint8ArrayToBase64(crypto.getRandomValues(new Uint8Array(16))));
 
-    const words = bip39.generateMnemonic(wordlist)
+    const words = bip39.generateMnemonic((language).startsWith("en") ? wordlist_en : wordlist_pt);
 
     const kdfConfigPass: KdfConfig = {
       name: KDF_NAME,

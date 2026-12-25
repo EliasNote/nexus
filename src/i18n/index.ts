@@ -30,7 +30,9 @@ void i18n.use(initReactI18next).init({
 
 function persistLanguage(language: string) {
   const appLanguage = language.startsWith("en") ? "en-US" : "pt-BR";
-  document.documentElement.lang = appLanguage;
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = appLanguage;
+  }
   try {
     localStorage.setItem(languageStorageKey, appLanguage);
   } catch {
@@ -41,12 +43,14 @@ function persistLanguage(language: string) {
 i18n.on("languageChanged", persistLanguage);
 persistLanguage(i18n.language);
 
-window.addEventListener("storage", (event) => {
-  if (event.key !== languageStorageKey || !event.newValue) return;
-  if (event.newValue === "pt-BR" || event.newValue === "en-US") {
-    void i18n.changeLanguage(event.newValue);
-  }
-});
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key !== languageStorageKey || !event.newValue) return;
+    if (event.newValue === "pt-BR" || event.newValue === "en-US") {
+      void i18n.changeLanguage(event.newValue);
+    }
+  });
+}
 
 export default i18n;
 
