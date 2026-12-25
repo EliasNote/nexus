@@ -1,5 +1,5 @@
 import { useThemeStore } from "@/config/themeStore";
-import { AlertCircle, Monitor, Moon, Sun } from "lucide-react";
+import { AlertCircle, Check, Copy, Monitor, Moon, RotateCcwKey, Sun } from "lucide-react";
 import { isTauri } from "@tauri-apps/api/core";
 import { exists as fsExists } from "@tauri-apps/plugin-fs";
 import { useEffect, useRef, useState } from "react";
@@ -25,6 +25,7 @@ import { logger } from "@/utils/logger";
 import { useTranslation } from "react-i18next";
 import { LanguageSelect } from "@/components/LanguageSelect";
 import { initialize } from "@/hooks/providers/ssh/sshSync";
+import { copyToClipboard } from "@/utils/utils";
 
 export const Home = () => {
   const { t } = useTranslation();
@@ -54,6 +55,10 @@ export const Home = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [errorContent, setErrorContent] = useState<string | null>(null);
   const [isFirstUse, setIsFirstUse] = useState(true);
+  const [recoveryPhrase, setRecoveryPhrase] = useState<string | null>(null);
+  const [recoveryPhraseCopied, setRecoveryPhraseCopied] = useState(false);
+  const [recoveryPhraseCopyError, setRecoveryPhraseCopyError] = useState(false);
+  const [language, setLanguage] = useState("en");
 
   // SSH auto-connect state
   const [sshConnectStatus, setSshConnectStatus] = useState<"idle" | "connecting" | "error">("idle");
@@ -181,6 +186,7 @@ export const Home = () => {
       initCryptoWorker();
 
       const data = await exists();
+      let newRecoveryPhrase: string | null = null;
 
       if (data) {
         logger.debug("Vault existente encontrado");
@@ -194,6 +200,7 @@ export const Home = () => {
         try {
           vault = await getCryptoService().decryptVault(
             encryptedVault,
+            false,
             password,
           );
         } catch (error) {
@@ -209,12 +216,14 @@ export const Home = () => {
         setVault(vault);
       } else {
         logger.debug("Vault inexistente, inicializando novo cofre");
-        const vault = await getCryptoService().setupInitialVault(password);
-        const encryptedVault = await getCryptoService().encryptVault(vault);
+        const { vault, encryptedVault, recoveryPhrase } = await getCryptoService().setupInitialVault(password, language);
         await upload(encryptedVault);
         setEncryptedVault(encryptedVault);
         setVault(vault);
         setSummaryVault(await getCryptoService().getInitialData(vault));
+        newRecoveryPhrase = recoveryPhrase;
+        setRecoveryPhraseCopied(false);
+        setRecoveryPhraseCopyError(false);
       }
 
       if (inputRef.current) {
@@ -222,6 +231,10 @@ export const Home = () => {
       }
       setPassword("");
       setIsLoading(false);
+      if (newRecoveryPhrase) {
+        setRecoveryPhrase(newRecoveryPhrase);
+        return;
+      }
       navigate(dashboardRoute);
     } catch (error) {
       logger.error("Erro geral ao inicializar o vault", error);
@@ -232,6 +245,26 @@ export const Home = () => {
       );
       setIsLoading(false);
     }
+  };
+
+  const handleCopyRecoveryPhrase = async () => {
+    if (!recoveryPhrase) return;
+
+    try {
+      await copyToClipboard(recoveryPhrase);
+      setRecoveryPhraseCopied(true);
+      setRecoveryPhraseCopyError(false);
+      window.setTimeout(() => setRecoveryPhraseCopied(false), 1500);
+    } catch (error) {
+      logger.error("Falha ao copiar a frase de recuperação", error);
+      setRecoveryPhraseCopyError(true);
+    }
+  };
+
+  const handleFinishNewVaultSetup = () => {
+    if (!recoveryPhrase) return;
+    setRecoveryPhrase(null);
+    navigate(dashboardRoute);
   };
 
   const isSshConnecting = sshConnectStatus === "connecting";
@@ -254,7 +287,7 @@ export const Home = () => {
         classname="home-wallpaper fixed inset-0 z-0 pointer-events-none"
       />
       <div className="absolute right-5 top-5 z-20 flex items-center gap-2">
-        <LanguageSelect />
+        <LanguageSelect setLanguage={setLanguage} />
         <button
           type="button"
           aria-label={themeLabel}
@@ -415,6 +448,69 @@ export const Home = () => {
           </div>
         )}
       </section>
+      {recoveryPhrase  && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="recovery-phrase-title"
+            className="w-full max-w-xl overflow-y-auto border border-line-focus bg-surface p-3 text-primary shadow-2xl sm:p-4 flex flex-col gap-3"
+          >
+            <div className="mb-2 flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center border border-line-focus bg-surface-raised text-white">
+                <RotateCcwKey size={22} aria-hidden="true" />
+              </div>
+              <div>
+                <h2 id="recovery-phrase-title" className="text-lg font-bold">
+                  {t("home.recoveryPhraseTitle")}
+                </h2>
+                <p className="text-sm text-secondary">
+                  {t("home.recoveryPhraseDescription")}
+                </p>
+              </div>
+            </div>
+
+            <div className="mb-2 border border-warning/50 bg-warning/10 p-3 text-sm text-primary">
+              <p className="font-semibold">{t("home.recoveryPhraseWarningTitle")}</p>
+              <p className="text-secondary">{t("home.recoveryPhraseWarning")}</p>
+            </div>
+
+            <div className="border border-line bg-surface-low p-4 sm:p-5">
+              <p className="select-text break-words font-mono text-sm font-semibold leading-7 text-primary sm:text-base">
+                {recoveryPhrase}
+              </p>
+            </div>
+
+            <div className="w-full flex justify-between gap-2 mt-2 text-sm text-secondary">
+              <button
+                type="button"
+                onClick={() => void handleCopyRecoveryPhrase()}
+                className="inline-flex min-h-10 items-center gap-2 border border-line-focus bg-surface-raised px-4 text-sm font-semibold text-primary transition-colors hover:bg-surface-raised/70 cursor-pointer"
+              >
+                {recoveryPhraseCopied ? (
+                  <Check size={16} className="text-success" aria-hidden="true" />
+                ) : (
+                  <Copy size={16} aria-hidden="true" />
+                )}
+                {recoveryPhraseCopied
+                  ? t("home.recoveryPhraseCopied")
+                  : t("home.copyRecoveryPhrase")}
+              </button>
+              <BlueButton
+                text={t("home.continueWithRecoveryPhrase")}
+                onClick={handleFinishNewVaultSetup}
+                className="w-fit h-fit px-4 py-2.5"
+              />
+            </div>
+            
+            {recoveryPhraseCopyError && (
+              <p role="alert" className="mt-2 text-sm text-danger">
+                {t("home.recoveryPhraseCopyError")}
+              </p>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 };

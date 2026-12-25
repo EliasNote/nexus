@@ -79,7 +79,7 @@ export const Config = () => {
     try {
       logger.debug("Importacao de vault iniciada");
 
-      const decryptedVault = await getCryptoService().decryptVault(tempEncryptedVault!, passwordImport);
+      const decryptedVault = await getCryptoService().decryptVault(tempEncryptedVault!, false, passwordImport);
 
       setVault(decryptedVault);
       setSummaryVault(await getCryptoService().getInitialData(decryptedVault));
@@ -102,7 +102,7 @@ export const Config = () => {
   };
 
   const onExport = async () => {
-    const encryptedData = await getCryptoService().encryptVault(vault!);
+    const encryptedData = await getCryptoService().encryptVault(vault!, encryptedVault?.key_slots ?? []);
 
     if (isTauri()) {
       const filePath = await save({
@@ -195,7 +195,7 @@ export const Config = () => {
     setIsDelete(false);
 
     try {
-      await getCryptoService().decryptVault(encryptedVault!, passwordDelete);
+      await getCryptoService().decryptVault(encryptedVault!, false, passwordDelete);
       await remove();
       setVault(null);
       setSummaryVault(null);

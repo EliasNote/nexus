@@ -18,6 +18,14 @@
     "activate": "{{current}} theme. Activate {{next}} theme"
   },
   "home": {
+    "recoveryPhraseTitle": "Recovery phrase",
+    "recoveryPhraseDescription": "Save these words in the order shown. They let you recover access to your vault.",
+    "recoveryPhraseWarningTitle": "This phrase cannot be shown again",
+    "recoveryPhraseWarning": "If you lose your master password, you will need these words to open your vault. Keep them somewhere safe.",
+    "copyRecoveryPhrase": "Copy",
+    "recoveryPhraseCopied": "Copied",
+    "recoveryPhraseCopyError": "Could not copy the phrase. Try again.",
+    "continueWithRecoveryPhrase": "Continue",
     "start": "Get started",
     "manual": "Manual",
     "next": "Next",

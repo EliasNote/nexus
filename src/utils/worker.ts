@@ -1,22 +1,39 @@
-import type {
-  Credential,
-  EncryptedData,
-  Vault,
-  EncryptedVault,
-  CredentialSummary,
-  LoginCredential,
-  VaultSummarizedData,
-  Directory,
+import {
+  type Credential,
+  type EncryptedData,
+  type Vault,
+  type EncryptedVault,
+  type CredentialSummary,
+  type LoginCredential,
+  type VaultSummarizedData,
+  type Directory,
+  VERSION,
+  type KeyAccessMethod,
+  CIPHER,
+  KEY_ACCESS_METHODS,
+  type KdfConfig,
+  KDF_NAME,
 } from "@/utils/vault";
 import { expose } from "comlink";
 import { argon2id } from "hash-wasm";
 import { sha1 } from "js-sha1";
 import { ZxcvbnFactory } from "@zxcvbn-ts/core";
-import { getBaseVault, version } from "./initialVault";
+import { getInitialVault } from "./initialVault";
 import { logger } from "./logger";
+import * as bip39 from '@scure/bip39';
+import { wordlist as wordlist_pt } from '@scure/bip39/wordlists/portuguese.js';
+import { wordlist as wordlist_en } from '@scure/bip39/wordlists/english.js';
 
-let secureKey: CryptoKey | null = null;
-let kekKey: CryptoKey | null = null;
+let DEK: CryptoKey | null = null;
+
+const KDFparams = {
+  memory: 65536,
+  iterations: 3,
+  parallelism: 1,
+  hashLength: 32,
+  outputType: "binary" as const,
+};
+
 const zxcvbn = new ZxcvbnFactory({
   dictionary: {},
   graphs: {},
@@ -128,12 +145,12 @@ const verifyReneval = (lastPasswordChange: Date): boolean => {
   return timeSinceLastChange > days * 24 * 60 * 60 * 1000;
 }
 
-const encryptData = async (plaintext: string): Promise<EncryptedData> => {
-  if (!secureKey) throw new Error("Chave não importada no Worker");
+const encrypt = async (pass: CryptoKey | null, plaintext: string): Promise<EncryptedData> => {
+  if (!pass) throw new Error("Chave não importada no Worker");
   const iv = crypto.getRandomValues(createBytes(12));
   const encryptedBuffer = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv: iv.buffer as ArrayBuffer },
-    secureKey,
+    pass,
     new TextEncoder().encode(plaintext).buffer as ArrayBuffer,
   );
   const encryptedBytes = bytesFromBuffer(encryptedBuffer);
@@ -144,8 +161,12 @@ const encryptData = async (plaintext: string): Promise<EncryptedData> => {
   };
 };
 
-const decryptData = async (data: EncryptedData): Promise<string> => {
-  if (!secureKey) throw new Error("Chave não importada no Worker");
+const encryptData = async (plaintext: string): Promise<EncryptedData> => {
+  return encrypt(DEK, plaintext);
+};
+
+const decrypt = async (pass: CryptoKey | null, data: EncryptedData): Promise<string> => {
+  if (!pass) throw new Error("Chave vazia");
   const ciphertext = base64ToUint8Array(data.ciphertext);
   const iv = base64ToUint8Array(data.iv);
   const tag = base64ToUint8Array(data.tag);
@@ -155,10 +176,78 @@ const decryptData = async (data: EncryptedData): Promise<string> => {
 
   const decryptedBuffer = await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: iv.buffer as ArrayBuffer, tagLength: 128 },
-    secureKey,
+    pass,
     combined.buffer as ArrayBuffer,
   );
   return new TextDecoder().decode(decryptedBuffer);
+};
+
+const unwrapDek = async (
+  kek: CryptoKey,
+  encryptedDek: EncryptedData,
+): Promise<CryptoKey> => {
+  const iv = base64ToUint8Array(encryptedDek.iv);
+  const ciphertext = base64ToUint8Array(encryptedDek.ciphertext);
+  const tag = base64ToUint8Array(encryptedDek.tag);
+
+  const combined = createBytes(ciphertext.length + tag.length);
+  combined.set(ciphertext);
+  combined.set(tag, ciphertext.length);
+
+  const rawDek = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv, tagLength: 128 },
+    kek,
+    combined,
+  );
+
+  return crypto.subtle.importKey(
+    "raw",
+    rawDek,
+    { name: "AES-GCM" },
+    false,
+    ["encrypt", "decrypt"],
+  );
+};
+
+const decryptData = async (data: EncryptedData): Promise<string> => {
+  return decrypt(DEK, data);
+};
+
+const derive = async(password: string, saltBytes: Uint8Array, kdf: KdfConfig): Promise<CryptoKey> => {
+  const kekBytes = await argon2id({
+    password,
+    salt: saltBytes,
+    iterations: kdf.parameters.iterations,
+    memorySize: kdf.parameters.memory,
+    parallelism: kdf.parameters.parallelism,
+    hashLength: kdf.parameters.hashLength,
+    outputType: kdf.parameters.outputType,
+  });
+
+  const KEK = await crypto.subtle.importKey(
+    "raw",
+    kekBytes.buffer as ArrayBuffer,
+    { name: "AES-GCM" },
+    false,
+    ["encrypt", "decrypt"],
+  );
+  kekBytes.fill(0);
+  return KEK;
+}
+
+const encryptDek = async (
+  kek: CryptoKey,
+  dek: CryptoBytes,
+): Promise<{ cryptoDek: ArrayBuffer; iv: CryptoBytes }> => {
+  const iv = crypto.getRandomValues(createBytes(12));
+
+  const cryptoDek = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    kek,
+    dek,
+  );
+
+  return { cryptoDek, iv };
 };
 
 const getSingleCredential = async (encryptedCredential: EncryptedData): Promise<string> => {
@@ -174,166 +263,135 @@ const cryptoService = {
     return verifyWeak(password);
   },
 
-  async setupInitialVault(password: string): Promise<Vault> {
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const saltBase64 = uint8ArrayToBase64(salt);
-    const saltBytes = base64ToUint8Array(saltBase64);
+  async setupInitialVault(password: string, language: string): Promise<{ vault: Vault; encryptedVault: EncryptedVault, recoveryPhrase: string }> {
+    DEK = null;
 
-    const kdf = {
-      salt: saltBase64,
-      memory: 65536,
-      iterations: 3,
-      parallelism: 1,
-      hashLength: 32,
-      outputType: "binary" as const,
-    };
+    const saltBase64Pass = base64ToUint8Array(uint8ArrayToBase64(crypto.getRandomValues(new Uint8Array(16))));
+    const saltBase64Reco = base64ToUint8Array(uint8ArrayToBase64(crypto.getRandomValues(new Uint8Array(16))));
 
-    const kekBytes = await argon2id({
-      password,
-      salt: saltBytes,
-      iterations: kdf.iterations,
-      memorySize: kdf.memory,
-      parallelism: kdf.parallelism,
-      hashLength: kdf.hashLength,
-      outputType: kdf.outputType,
-    });
+    const words = bip39.generateMnemonic((language).startsWith("en") ? wordlist_en : wordlist_pt);
 
-    const KEK = await crypto.subtle.importKey(
-      "raw",
-      kekBytes.buffer as ArrayBuffer,
-      { name: "AES-GCM" },
-      false,
-      ["encrypt", "decrypt"],
-    );
-    kekBytes.fill(0);
-    kekKey = KEK;
+    const kdfConfigPass: KdfConfig = {
+      name: KDF_NAME,
+      salt: uint8ArrayToBase64(saltBase64Pass),
+      parameters: KDFparams,
+    }
+
+    const kdfConfigReco: KdfConfig = {
+      name: KDF_NAME,
+      salt: uint8ArrayToBase64(saltBase64Reco),
+      parameters: KDFparams,
+    }
+
+    const KEKpass = await derive(password, saltBase64Pass, kdfConfigPass);
+    const KEKreco = await derive(words, saltBase64Reco, kdfConfigReco);
 
     const rawDek = crypto.getRandomValues(createBytes(32));
-    secureKey = await crypto.subtle.importKey(
-      "raw",
-      rawDek.buffer as ArrayBuffer,
-      { name: "AES-GCM" },
-      false,
-      ["encrypt", "decrypt"],
-    );
-
-    const iv = crypto.getRandomValues(createBytes(12));
-    const encryptedDekBuffer = await crypto.subtle.encrypt(
-      { name: "AES-GCM", iv },
-      KEK,
-      rawDek,
-    );
-    rawDek.fill(0);
-
-    const encryptedDekBytes = bytesFromBuffer(encryptedDekBuffer);
-
-    const encryptedDek: EncryptedData = {
-        iv: uint8ArrayToBase64(iv),
-        tag: uint8ArrayToBase64(encryptedDekBytes.slice(-16)),
-        ciphertext: uint8ArrayToBase64(encryptedDekBytes.slice(0, -16)),
-    };
-
-    return await getBaseVault(kdf, encryptedDek, await encryptData("[]"));
-  },
-
-  async decryptVault(
-    envelope: EncryptedVault,
-    password?: string,
-  ): Promise<Vault> {
-    let KEK;
-    if (password) {
-      secureKey = null;
-      kekKey = null;
-
-      const saltBytes = base64ToUint8Array(envelope.kdf.salt);
-      const kekBytes = await argon2id({
-        password,
-        salt: saltBytes,
-        iterations: envelope.kdf.iterations,
-        memorySize: envelope.kdf.memory,
-        parallelism: envelope.kdf.parallelism,
-        hashLength: envelope.kdf.hashLength,
-        outputType: envelope.kdf.outputType,
-      });
-
-      KEK = await crypto.subtle.importKey(
+    try {
+      DEK = await crypto.subtle.importKey(
         "raw",
-        kekBytes.buffer as ArrayBuffer,
+        rawDek.buffer as ArrayBuffer,
         { name: "AES-GCM" },
         false,
         ["encrypt", "decrypt"],
       );
-      kekBytes.fill(0);
-    }
 
-    const vaultIv = base64ToUint8Array(envelope.encrypted_vault.iv);
-    const vaultCiphertext = base64ToUint8Array(
-      envelope.encrypted_vault.ciphertext,
-    );
-    const vaultTag = base64ToUint8Array(envelope.encrypted_vault.tag);
-    const combinedVault = createBytes(vaultCiphertext.length + vaultTag.length);
-    combinedVault.set(vaultCiphertext);
-    combinedVault.set(vaultTag, vaultCiphertext.length);
+      const { cryptoDek: encryptedDekPassBuffer, iv: ivPass } = await encryptDek(KEKpass, rawDek);
+      const { cryptoDek: encryptedDekRecoBuffer, iv: ivReco } = await encryptDek(KEKreco, rawDek)
+
+      const encryptedDekBytesPass = bytesFromBuffer(encryptedDekPassBuffer);
+      const encryptedDekBytesReco = bytesFromBuffer(encryptedDekRecoBuffer);
+
+      const encryptedDekPass: EncryptedData = {
+        iv: uint8ArrayToBase64(ivPass),
+        tag: uint8ArrayToBase64(encryptedDekBytesPass.slice(-16)),
+        ciphertext: uint8ArrayToBase64(encryptedDekBytesPass.slice(0, -16)),
+      };
+      ivPass.fill(0);
+
+      const encryptedDekReco: EncryptedData = {
+        iv: uint8ArrayToBase64(ivReco),
+        tag: uint8ArrayToBase64(encryptedDekBytesReco.slice(-16)),
+        ciphertext: uint8ArrayToBase64(encryptedDekBytesReco.slice(0, -16)),
+      };
+      ivReco.fill(0);
+
+      const vault = await getInitialVault(await encryptData("[]"), {})
+
+      const encryptedVault = await encryptData(JSON.stringify(vault));
+
+      const passMethod: KeyAccessMethod = {
+        type: KEY_ACCESS_METHODS.MASTER_PASSWORD,
+        kdf: {
+          name: KDF_NAME,
+          salt: uint8ArrayToBase64(saltBase64Pass),
+          parameters: KDFparams,
+        },
+        encrypted_dek: encryptedDekPass,
+      };
+
+      const recoMethod: KeyAccessMethod = {
+        type: KEY_ACCESS_METHODS.RECOVERY_KEY,
+        kdf: {
+          name: KDF_NAME,
+          salt: uint8ArrayToBase64(saltBase64Reco),
+          parameters: KDFparams,
+        },
+        encrypted_dek: encryptedDekReco,
+      };
+
+      const encryptedVaultEnvelope: EncryptedVault = {
+        version: VERSION,
+        cipher: CIPHER,
+        vault: encryptedVault,
+        key_slots: [passMethod, recoMethod],
+      };
+
+      return {
+        vault,
+        encryptedVault: encryptedVaultEnvelope,
+        recoveryPhrase: words,
+      };
+    } catch (error) {
+      DEK = null;
+      throw error;
+    } finally {
+      rawDek.fill(0);
+    }
+  },
+
+  async decryptVault(
+    envelope: EncryptedVault,
+    isRecoveryKey: boolean,
+    password?: string,
+  ): Promise<Vault> {
+    DEK = null;
+    if (!password) throw new Error("Password is required for decryption");
 
     try {
-      const currentKek = password ? KEK : kekKey;
-      const vaultBuffer = await crypto.subtle.decrypt(
-        {
-          name: "AES-GCM",
-          iv: vaultIv,
-          additionalData: new TextEncoder().encode(
-            JSON.stringify({ version: envelope.version, kdf: envelope.kdf }),
-          ),
-          tagLength: 128,
-        },
-        currentKek!,
-        combinedVault,
-      );
-
-      const vault = JSON.parse(
-        new TextDecoder().decode(vaultBuffer),
-      ) as Vault;
-
-      if (
-        JSON.stringify(vault.kdf) !== JSON.stringify(envelope.kdf)
-      ) {
-        throw new Error("Configuração KDF inconsistente");
+      if (envelope.cipher !== CIPHER) {
+        throw new Error(`Unsupported cipher: ${envelope.cipher}`);
       }
 
-      const dekIv = base64ToUint8Array(vault.encrypted_dek.iv);
-      const dekCiphertext = base64ToUint8Array(
-        vault.encrypted_dek.ciphertext,
+      const keyAccess = envelope.key_slots.find((slot) =>
+        slot.type === (isRecoveryKey
+          ? KEY_ACCESS_METHODS.RECOVERY_KEY
+          : KEY_ACCESS_METHODS.MASTER_PASSWORD),
       );
-      const dekTag = base64ToUint8Array(vault.encrypted_dek.tag);
-      const combinedDek = createBytes(dekCiphertext.length + dekTag.length);
-      combinedDek.set(dekCiphertext);
-      combinedDek.set(dekTag, dekCiphertext.length);
-      
-      try {
-        const rawDekBuffer = await crypto.subtle.decrypt(
-          { name: "AES-GCM", iv: dekIv, tagLength: 128 },
-          currentKek!,
-          combinedDek,
-        );
-
-        secureKey = await crypto.subtle.importKey(
-          "raw",
-          rawDekBuffer,
-          { name: "AES-GCM" },
-          false,
-          ["encrypt", "decrypt"],
-        );
-        kekKey = currentKek!;
-      } catch (e) {
-        throw new Error("Senha incorreta ou cofre corrompido na descriptografia do DEK", { cause: e });
+      if (!keyAccess) {
+        throw new Error("Key access method not found in vault");
+      }
+      if (keyAccess.kdf.name !== KDF_NAME) {
+        throw new Error(`Unsupported KDF: ${keyAccess.kdf.name}`);
       }
 
-      
+      const saltBytes = base64ToUint8Array(keyAccess.kdf.salt);
+      const kek = await derive(password, saltBytes, keyAccess.kdf);
+      DEK = await unwrapDek(kek, keyAccess.encrypted_dek);
 
-      return vault;
+      return JSON.parse(await decryptData(envelope.vault)) as Vault;
     } catch (e) {
-      secureKey = null;
-      kekKey = null;
+      DEK = null;
       throw new Error(
         `Senha incorreta ou cofre corrompido. Detalhe: ${getErrorDetails(e)}`,
         { cause: e },
@@ -343,38 +401,20 @@ const cryptoService = {
 
   async encryptVault(
     vault: Vault,
+    key_slots: KeyAccessMethod[]
   ): Promise<EncryptedVault> {
-    if (!kekKey) throw new Error("KEK não importada no Worker");
-
-    const iv = crypto.getRandomValues(createBytes(12));
-    const encryptedBuffer = await crypto.subtle.encrypt(
-      {
-        name: "AES-GCM",
-        iv,
-        additionalData: new TextEncoder().encode(
-          JSON.stringify({ version, kdf: vault.kdf }),
-        ),
-        tagLength: 128,
-      },
-      kekKey,
-      new TextEncoder().encode(JSON.stringify(vault)),
-    );
-    const encryptedBytes = bytesFromBuffer(encryptedBuffer);
+    if (!DEK) throw new Error("DEK não importada no Worker");
 
     return {
-      version,
-      kdf: vault.kdf,
-      encrypted_vault: {
-        iv: uint8ArrayToBase64(iv),
-        tag: uint8ArrayToBase64(encryptedBytes.slice(-16)),
-        ciphertext: uint8ArrayToBase64(encryptedBytes.slice(0, -16)),
-      },
+      version: VERSION,
+      cipher: CIPHER,
+      vault: await encryptData(JSON.stringify(vault)),
+      key_slots,
     };
   },
 
   async destroyKey() {
-    secureKey = null;
-    kekKey = null;
+    DEK = null;
   },
 
 

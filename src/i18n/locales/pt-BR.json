@@ -18,6 +18,14 @@
     "activate": "Tema {{current}}. Ativar tema {{next}}"
   },
   "home": {
+    "recoveryPhraseTitle": "Frase de recuperação",
+    "recoveryPhraseDescription": "Guarde estas palavras na ordem exibida. Elas permitem recuperar o acesso ao seu cofre.",
+    "recoveryPhraseWarningTitle": "Esta frase não poderá ser exibida novamente",
+    "recoveryPhraseWarning": "Se você perder a senha mestra, precisará destas palavras para abrir o cofre. Guarde-as em um local seguro.",
+    "copyRecoveryPhrase": "Copiar",
+    "recoveryPhraseCopied": "Copiado",
+    "recoveryPhraseCopyError": "Não foi possível copiar a frase. Tente novamente.",
+    "continueWithRecoveryPhrase": "Continuar",
     "start": "Começar",
     "manual": "Manual",
     "next": "Próximo",
