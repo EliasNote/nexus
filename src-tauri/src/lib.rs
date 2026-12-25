@@ -1,5 +1,5 @@
 mod commands;
-use commands::ssh::{connect_ssh, disconnect_ssh, ssh_read_file, ssh_write_file, ssh_file_exists, ssh_delete_file};
+use commands::ssh::{connect_ssh, disconnect_ssh, ssh_read_file, ssh_write_file, ssh_file_exists, ssh_delete_file, ssh_list_dir, ssh_set_path, ssh_home_dir};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 
@@ -30,7 +30,10 @@ pub fn run() {
             ssh_read_file,
             ssh_write_file,
             ssh_delete_file,
-            disconnect_ssh
+            disconnect_ssh,
+            ssh_list_dir,
+            ssh_set_path,
+            ssh_home_dir
         ])
         .manage(commands::ssh::SshState::default())
         .setup(|app| {
