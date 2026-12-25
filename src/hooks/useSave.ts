@@ -28,7 +28,7 @@ export const useAutoSave = () => {
       try {
         setIsSaving(true);
 
-        const vault = await getCryptoService().encryptVault(currentVault);
+        const vault = await getCryptoService().encryptVault(currentVault, state.encryptedVault?.key_slots ?? []);
         await uploadRef.current(vault);
 
         setIsPendingSync(false);
@@ -76,7 +76,7 @@ export const useSaveNow = () => {
     try {
       setIsSaving(true);
 
-      const encryptedVault = await getCryptoService().encryptVault(currentVault);
+      const encryptedVault = await getCryptoService().encryptVault(currentVault, state.encryptedVault?.key_slots ?? []);
       await uploadRef.current(encryptedVault);
 
       setIsPendingSync(false);

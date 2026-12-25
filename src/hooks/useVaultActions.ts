@@ -15,6 +15,7 @@ export const useVaultActions = () => {
   const summaryVault = useCloudStore(
     (state) => state.summaryVault,
   );
+  const encryptedVault = useCloudStore((state) => state.encryptedVault);
 
   const setSummaryVault = useCloudStore(
     (state) => state.setSummaryVault,
@@ -31,7 +32,7 @@ export const useVaultActions = () => {
       return;
     }
 
-    await upload(await getCryptoService().encryptVault(vault));
+    await upload(await getCryptoService().encryptVault(vault, encryptedVault?.key_slots ?? []));
     setIsPendingSync(false);
   };
 
