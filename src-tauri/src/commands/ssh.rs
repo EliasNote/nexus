@@ -330,3 +330,85 @@ pub async fn disconnect_ssh(state: State<'_, SshState>) -> Result<(), String> {
     *guard = None;
     Ok(())
 }
+
+#[tauri::command]
+pub async fn ssh_list_dir(
+    state: State<'_, SshState>,
+    path: Option<String>,
+) -> Result<Vec<SshEntry>, String> {
+    let guard = state
+        .0
+        .lock()
+        .map_err(|_| "Falha ao acessar estado SSH.".to_string())?;
+    let conn = guard.as_ref().ok_or("Nenhuma sessão SSH ativa.")?;
+    let sftp = conn.session.sftp().map_err(|e| e.to_string())?;
+    let target_path = match path {
+        Some(path) if !path.trim().is_empty() => normalize_sftp_path(&path),
+        _ => conn.folder_path.clone(),
+    };
+    let target = Path::new(&target_path);
+
+    match sftp.stat(target) {
+        Ok(stat) if stat.is_dir() => {}
+        Ok(_) => return Err("O caminho informado não é uma pasta.".into()),
+        Err(_) => return Err("A pasta informada não existe no servidor.".into()),
+    }
+
+    let entries = sftp
+        .readdir(target)
+        .map_err(|error| format!("Erro ao listar diretório: {}", error))?;
+    let mut result = Vec::new();
+    for (entry, stat) in entries {
+        let Some(os_name) = entry.file_name() else {
+            continue;
+        };
+        let name = os_name.to_string_lossy().to_string();
+        if name == "." || name == ".." || name.is_empty() {
+            continue;
+        }
+        let is_dir = if stat.file_type().is_symlink() {
+            let full_path = entry.to_string_lossy().replace('\\', "/");
+            sftp.stat(Path::new(&full_path))
+                .map(|target_stat| target_stat.is_dir())
+                .unwrap_or(false)
+        } else {
+            stat.is_dir()
+        };
+        result.push(SshEntry { name, is_dir });
+    }
+    result.sort_by(|a, b| match (a.is_dir, b.is_dir) {
+        (true, false) => std::cmp::Ordering::Less,
+        (false, true) => std::cmp::Ordering::Greater,
+        _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+    });
+    Ok(result)
+}
+
+#[tauri::command]
+pub async fn ssh_set_path(state: State<'_, SshState>, path: String) -> Result<(), String> {
+    let mut guard = state
+        .0
+        .lock()
+        .map_err(|_| "Falha ao acessar estado SSH.".to_string())?;
+    let conn = guard.as_mut().ok_or("Nenhuma sessão SSH ativa.")?;
+    let folder_path = {
+        let sftp = conn.session.sftp().map_err(|error| error.to_string())?;
+        resolve_target_folder(&sftp, &path)?
+    };
+    conn.folder_path = folder_path;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn ssh_home_dir(state: State<'_, SshState>) -> Result<String, String> {
+    let guard = state
+        .0
+        .lock()
+        .map_err(|_| "Falha ao acessar estado SSH.".to_string())?;
+    let conn = guard.as_ref().ok_or("Nenhuma sessão SSH ativa.")?;
+    let sftp = conn.session.sftp().map_err(|error| error.to_string())?;
+    let home = sftp
+        .realpath(Path::new("."))
+        .map_err(|error| format!("Erro ao obter pasta do usuário: {}", error))?;
+    Ok(normalize_sftp_path(&home.to_string_lossy()))
+}
