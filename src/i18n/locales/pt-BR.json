@@ -26,6 +26,13 @@
     "recoveryPhraseCopied": "Copiado",
     "recoveryPhraseCopyError": "Não foi possível copiar a frase. Tente novamente.",
     "continueWithRecoveryPhrase": "Continuar",
+    "forgotPassword": "Esqueci minha senha",
+    "recoverVaultTitle": "Recuperar acesso ao cofre",
+    "recoverVaultDescription": "Informe sua frase de recuperação na ordem em que as palavras foram exibidas.",
+    "recoveryPhraseLabel": "FRASE DE RECUPERAÇÃO",
+    "recoveryPhrasePlaceholder": "Digite as palavras da sua frase de recuperação",
+    "recoverVaultAction": "Recuperar acesso",
+    "backToPassword": "Voltar para senha",
     "start": "Começar",
     "manual": "Manual",
     "next": "Próximo",
@@ -39,7 +46,7 @@
     "cloudVaultReadError": "O arquivo do cofre no Google Drive está corrompido ou em formato inválido.",
     "vaultReadError": "Não foi possível carregar o arquivo do cofre.",
     "firstPasswordWarning": "Alerta!",
-    "firstPasswordHint": "No primeiro acesso ao aplicativo, a senha inserida será a definitava para desbloqueio posteriores."
+    "firstPasswordHint": "No primeiro acesso, a senha escolhida será usada para desbloquear o cofre nos próximos acessos."
   },
   "cloud": {
     "local": {

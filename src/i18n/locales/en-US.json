@@ -26,6 +26,13 @@
     "recoveryPhraseCopied": "Copied",
     "recoveryPhraseCopyError": "Could not copy the phrase. Try again.",
     "continueWithRecoveryPhrase": "Continue",
+    "forgotPassword": "Forgot my password",
+    "recoverVaultTitle": "Recover vault access",
+    "recoverVaultDescription": "Enter your recovery phrase in the same order the words were shown.",
+    "recoveryPhraseLabel": "RECOVERY PHRASE",
+    "recoveryPhrasePlaceholder": "Enter the words in your recovery phrase",
+    "recoverVaultAction": "Recover access",
+    "backToPassword": "Back to password",
     "start": "Get started",
     "manual": "Manual",
     "next": "Next",
@@ -39,7 +46,7 @@
     "cloudVaultReadError": "The vault file in Google Drive is corrupted or has an invalid format.",
     "vaultReadError": "Could not load the vault file.",
     "firstPasswordWarning": "Alert!",
-    "firstPasswordHint": "On first access to the app, the password entered will be the definitive one for future unlocks."
+    "firstPasswordHint": "On your first visit, the password you choose will be used to unlock your vault on future visits."
   },
   "cloud": {
     "local": {

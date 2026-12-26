@@ -1,5 +1,5 @@
 import { useThemeStore } from "@/config/themeStore";
-import { AlertCircle, Check, Copy, Monitor, Moon, RotateCcwKey, Sun } from "lucide-react";
+import { AlertCircle, Check, Copy, KeyRound, Monitor, Moon, RotateCcwKey, Sun, X } from "lucide-react";
 import { isTauri } from "@tauri-apps/api/core";
 import { exists as fsExists } from "@tauri-apps/plugin-fs";
 import { useEffect, useRef, useState } from "react";
@@ -14,7 +14,6 @@ import {
 import { motion } from "motion/react";
 import type { Vault } from "@/utils/vault";
 import { Input } from "../Dashboard/components/Credential/components/Input";
-import LetterGlitch from "./components/LetterGlitch";
 import { IconButton } from "./components/IconButton";
 import { Step } from "./components/Step";
 import { loadSettings } from "@/config/settingsStore";
@@ -26,6 +25,7 @@ import { useTranslation } from "react-i18next";
 import { LanguageSelect } from "@/components/LanguageSelect";
 import { initialize } from "@/hooks/providers/ssh/sshSync";
 import { copyToClipboard } from "@/utils/utils";
+import NexusLetterBinaryBg from "./components/NexusLetterBinaryBg";
 
 export const Home = () => {
   const { t } = useTranslation();
@@ -49,6 +49,8 @@ export const Home = () => {
 
   const inputRef = useRef<HTMLInputElement>(null);
   const [password, setPassword] = useState("");
+  const [isRecoveryScreen, setIsRecoveryScreen] = useState(false);
+  const [recoveryInput, setRecoveryInput] = useState("");
   const [currentStep, setCurrentStep] = useState(0);
   const [direction, setDirection] = useState(1);
   const [isConfigLoaded, setIsConfigLoaded] = useState(false);
@@ -279,13 +281,7 @@ export const Home = () => {
 
   return (
     <div className="nexus-home relative h-full overflow-hidden text-primary">
-      <LetterGlitch
-        glitchSpeed={25}
-        centerVignette={true}
-        outerVignette={false}
-        smooth={false}
-        classname="home-wallpaper fixed inset-0 z-0 pointer-events-none"
-      />
+      <NexusLetterBinaryBg glitchSpeed={25} theme="auto" />
       <div className="absolute right-5 top-5 z-20 flex items-center gap-2">
         <LanguageSelect setLanguage={setLanguage} />
         <button
@@ -312,11 +308,11 @@ export const Home = () => {
                 <h1 className="font-medium">Nexus</h1>
               </div>
               <div className="flex gap-3">
-                <BlueButton text={t("home.start")} onClick={nextStep} />
                 <GrayButton
                   text={t("home.manual")}
                   onClick={() => navigate(manualRoute)}
                 />
+                <BlueButton text={t("home.start")} onClick={nextStep} />
               </div>
             </div>
           </Step>
@@ -378,12 +374,12 @@ export const Home = () => {
                 })}
               </div>
               <div className="flex gap-3 items-start">
+                <GrayButton text={t("home.previous")} onClick={prevStep} disabled={isSshConnecting} />
                 <BlueButton
                   text={t("home.next")}
                   onClick={nextStep}
                   disabled={!canContinue || isSshConnecting}
                 />
-                <GrayButton text={t("home.previous")} onClick={prevStep} disabled={isSshConnecting} />
               </div>
             </div>
           </Step>
@@ -391,12 +387,12 @@ export const Home = () => {
         {currentStep === 2 && !isLoading && (
           <Step key="step2" direction={direction}>
             <div className="flex w-[min(384px,calc(100vw-32px))] flex-col items-center gap-4">
-              {isFirstUse && (
-                <div className="w-full max-w-[384px] mb-2 p-3 border border-line-strong bg-surface-low text-primary text-sm flex items-start gap-2 animate-slide-down">
-                  <AlertCircle className="text-warning" />
+              {!isRecoveryScreen && isFirstUse && (
+                <div className="mb-2 flex w-full max-w-[384px] items-start gap-2 border border-line-strong border-l-4 border-l-warning bg-surface p-3 text-sm text-primary animate-slide-down">
+                  <AlertCircle className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
                   <div className="flex-1">
-                    <p className="font-medium text-warning">{t("home.firstPasswordWarning")}</p>
-                    <p className="text-primary/80">{t("home.firstPasswordHint")}</p>
+                    <p className="font-semibold text-primary">{t("home.firstPasswordWarning")}</p>
+                    <p className="text-secondary">{t("home.firstPasswordHint")}</p>
                   </div>
                 </div>
               )}
@@ -413,7 +409,19 @@ export const Home = () => {
                   errorContent={errorContent}
                 />
               </div>
+              {!isFirstUse && (
+                <button
+                  onClick={() => {
+                    setRecoveryInput("");
+                    setIsRecoveryScreen(true);
+                  }}
+                  className="self-start cursor-pointer text-sm text-[var(--link)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand mt-[-10px]"
+                >
+                  {t("home.forgotPassword")}
+                </button>
+              )}
               <div className="flex gap-3">
+                <GrayButton text={t("home.previous")} onClick={prevStep} />
                 <BlueButton
                   text={t("home.finish")}
                   onClick={async () => {
@@ -422,7 +430,6 @@ export const Home = () => {
                     setIsLoading(false);
                   }}
                 />
-                <GrayButton text={t("home.previous")} onClick={prevStep} />
               </div>
             </div>
           </Step>
@@ -448,16 +455,82 @@ export const Home = () => {
           </div>
         )}
       </section>
+      {isRecoveryScreen && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setIsRecoveryScreen(false);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="recover-vault-title"
+            className="recovery-dialog w-full max-w-lg border border-line-strong bg-surface p-5 text-primary shadow-2xl sm:p-6"
+          >
+            <div className="mb-5 flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center border border-brand bg-brand text-white shadow-sm">
+                <KeyRound size={21} aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 id="recover-vault-title" className="text-lg font-bold">
+                  {t("home.recoverVaultTitle")}
+                </h2>
+                <p className="mt-1 text-sm leading-relaxed text-secondary">
+                  {t("home.recoverVaultDescription")}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label={t("home.backToPassword")}
+                onClick={() => setIsRecoveryScreen(false)}
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center border border-line bg-surface-raised text-secondary transition-colors hover:bg-surface-active hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            <label htmlFor="recovery-phrase-input" className="mb-2 block text-xs font-bold tracking-wide text-muted">
+              {t("home.recoveryPhraseLabel")}
+            </label>
+            <textarea
+              id="recovery-phrase-input"
+              autoFocus
+              value={recoveryInput}
+              onChange={(event) => setRecoveryInput(event.target.value)}
+              placeholder={t("home.recoveryPhrasePlaceholder")}
+              rows={4}
+              spellCheck={false}
+              autoComplete="off"
+              className="min-h-28 w-full resize-y border border-line-strong bg-surface-low p-3 text-sm text-primary placeholder:text-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            />
+
+            <div className="mt-5 flex flex-row gap-2 justify-between">
+              <GrayButton
+                text={t("home.backToPassword")}
+                onClick={() => setIsRecoveryScreen(false)}
+                className="w-full px-4 py-2.5 sm:w-fit"
+              />
+              <BlueButton
+                text={t("home.recoverVaultAction")}
+                onClick={() => {}}
+                disabled={!recoveryInput.trim()}
+                className="w-full px-4 py-2.5 sm:w-fit"
+              />
+            </div>
+          </section>
+        </div>
+      )}
       {recoveryPhrase  && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm">
           <section
             role="dialog"
             aria-modal="true"
             aria-labelledby="recovery-phrase-title"
-            className="w-full max-w-xl overflow-y-auto border border-line-focus bg-surface p-3 text-primary shadow-2xl sm:p-4 flex flex-col gap-3"
+            className="recovery-dialog w-full max-w-xl overflow-y-auto border border-line-focus bg-surface p-3 text-primary shadow-2xl sm:p-4 flex flex-col gap-3"
           >
             <div className="mb-2 flex items-start gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center border border-line-focus bg-surface-raised text-white">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center border border-brand bg-brand text-white shadow-sm">
                 <RotateCcwKey size={22} aria-hidden="true" />
               </div>
               <div>
@@ -470,8 +543,8 @@ export const Home = () => {
               </div>
             </div>
 
-            <div className="mb-2 border border-warning/50 bg-warning/10 p-3 text-sm text-primary">
-              <p className="font-semibold">{t("home.recoveryPhraseWarningTitle")}</p>
+            <div className="mb-2 border border-warning/50 border-l-4 border-l-warning bg-warning/10 p-3 text-sm text-primary">
+              <p className="font-semibold text-warning">{t("home.recoveryPhraseWarningTitle")}</p>
               <p className="text-secondary">{t("home.recoveryPhraseWarning")}</p>
             </div>
 

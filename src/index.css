@@ -247,6 +247,11 @@ body { margin: 0; background: var(--canvas); color: var(--text-primary); }
     --line-focus: #71717a;
 }
 
+:root[data-theme="light"] .nexus-home .recovery-dialog {
+    background-color: var(--surface-raised);
+    border-color: #a1a1aa;
+}
+
 :root[data-theme="light"] .nexus-home .home-wallpaper {
     opacity: 1;
 }
