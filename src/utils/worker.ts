@@ -161,8 +161,9 @@ const encrypt = async (pass: CryptoKey | null, plaintext: string): Promise<Encry
   };
 };
 
-const encryptData = async (plaintext: string): Promise<EncryptedData> => {
-  return encrypt(DEK, plaintext);
+
+const encryptData = async (plaintext: string, dek?: CryptoKey | undefined): Promise<EncryptedData> => {
+  return encrypt(dek || DEK, plaintext);
 };
 
 const decrypt = async (pass: CryptoKey | null, data: EncryptedData): Promise<string> => {
@@ -209,8 +210,8 @@ const unwrapDek = async (
   );
 };
 
-const decryptData = async (data: EncryptedData): Promise<string> => {
-  return decrypt(DEK, data);
+const decryptData = async (data: EncryptedData, dek?: CryptoKey | undefined): Promise<string> => {
+  return decrypt(dek || DEK, data);
 };
 
 const derive = async(password: string, saltBytes: Uint8Array, kdf: KdfConfig): Promise<CryptoKey> => {
@@ -254,6 +255,48 @@ const getSingleCredential = async (encryptedCredential: EncryptedData): Promise<
   return await decryptData(encryptedCredential);
 };
 
+const reencryptVaultData = async (vault: Vault, decryptingDek: CryptoKey): Promise<Vault> => {
+  if (!DEK) throw new Error("DEK não importada no Worker");
+
+  const directories = await encryptData(await decrypt(decryptingDek, vault.directories));
+  const credentials = Object.fromEntries(
+    await Promise.all(
+      Object.entries(vault.credentials).map(async ([id, encryptedCredential]) => [
+        id,
+        await encryptData(await decrypt(decryptingDek, encryptedCredential)),
+      ] as const),
+    ),
+  );
+
+  return {
+    ...vault,
+    directories,
+    credentials,
+  };
+};
+
+const getDek = async (envelope: EncryptedVault, isRecoveryKey: boolean, password: string): Promise<CryptoKey> => {
+  if (envelope.cipher !== CIPHER) {
+    throw new Error(`Unsupported cipher: ${envelope.cipher}`);
+  }
+
+  const keyAccess = envelope.key_slots.find((slot) =>
+    slot.type === (isRecoveryKey
+      ? KEY_ACCESS_METHODS.RECOVERY_KEY
+      : KEY_ACCESS_METHODS.MASTER_PASSWORD),
+  );
+  if (!keyAccess) {
+    throw new Error("Key access method not found in vault");
+  }
+  if (keyAccess.kdf.name !== KDF_NAME) {
+    throw new Error(`Unsupported KDF: ${keyAccess.kdf.name}`);
+  }
+
+  const saltBytes = base64ToUint8Array(keyAccess.kdf.salt);
+  const kek = await derive(password, saltBytes, keyAccess.kdf);
+  return await unwrapDek(kek, keyAccess.encrypted_dek);
+}
+
 const cryptoService = {
   async verifyCompromised(password: string): Promise<boolean | null> {
     return await verifyCompromised(sha1(password).toUpperCase());
@@ -263,8 +306,52 @@ const cryptoService = {
     return verifyWeak(password);
   },
 
-  async setupInitialVault(password: string, language: string): Promise<{ vault: Vault; encryptedVault: EncryptedVault, recoveryPhrase: string }> {
+  async decryptVault(
+    envelope: EncryptedVault,
+    isRecoveryKey: boolean,
+    password?: string,
+    dek?: CryptoKey
+  ): Promise<Vault> {
     DEK = null;
+    if (!dek && !password) throw new Error("Password is required for decryption");
+
+    try {
+      DEK = dek ?? await getDek(envelope, isRecoveryKey, password!);
+
+      return JSON.parse(await decryptData(envelope.vault)) as Vault;
+    } catch (e) {
+      DEK = null;
+      throw new Error(
+        `Senha incorreta ou cofre corrompido. Detalhe: ${getErrorDetails(e)}`,
+        { cause: e },
+      );
+    }
+  },
+
+  async encryptVault(
+    vault: Vault,
+    key_slots: KeyAccessMethod[]
+  ): Promise<EncryptedVault> {
+    if (!DEK) throw new Error("DEK não importada no Worker");
+
+    return {
+      version: VERSION,
+      cipher: CIPHER,
+      vault: await encryptData(JSON.stringify(vault)),
+      key_slots,
+    };
+  },
+
+  async setupInitialVault(
+    password: string,
+    language: string,
+    baseVault?: Vault,
+  ): Promise<{ vault: Vault; encryptedVault: EncryptedVault; recoveryPhrase: string }> {
+    const oldDek = baseVault ? DEK : null;
+    if (baseVault && !oldDek) {
+      throw new Error("Old DEK is not loaded in the Worker");
+    }
+    if (!baseVault) DEK = null;
 
     const saltBase64Pass = base64ToUint8Array(uint8ArrayToBase64(crypto.getRandomValues(new Uint8Array(16))));
     const saltBase64Reco = base64ToUint8Array(uint8ArrayToBase64(crypto.getRandomValues(new Uint8Array(16))));
@@ -316,7 +403,9 @@ const cryptoService = {
       };
       ivReco.fill(0);
 
-      const vault = await getInitialVault(await encryptData("[]"), {})
+      const vault = baseVault && oldDek
+        ? await reencryptVaultData(baseVault, oldDek)
+        : await getInitialVault(await encryptData("[]"), {});
 
       const encryptedVault = await encryptData(JSON.stringify(vault));
 
@@ -360,64 +449,9 @@ const cryptoService = {
     }
   },
 
-  async decryptVault(
-    envelope: EncryptedVault,
-    isRecoveryKey: boolean,
-    password?: string,
-  ): Promise<Vault> {
-    DEK = null;
-    if (!password) throw new Error("Password is required for decryption");
-
-    try {
-      if (envelope.cipher !== CIPHER) {
-        throw new Error(`Unsupported cipher: ${envelope.cipher}`);
-      }
-
-      const keyAccess = envelope.key_slots.find((slot) =>
-        slot.type === (isRecoveryKey
-          ? KEY_ACCESS_METHODS.RECOVERY_KEY
-          : KEY_ACCESS_METHODS.MASTER_PASSWORD),
-      );
-      if (!keyAccess) {
-        throw new Error("Key access method not found in vault");
-      }
-      if (keyAccess.kdf.name !== KDF_NAME) {
-        throw new Error(`Unsupported KDF: ${keyAccess.kdf.name}`);
-      }
-
-      const saltBytes = base64ToUint8Array(keyAccess.kdf.salt);
-      const kek = await derive(password, saltBytes, keyAccess.kdf);
-      DEK = await unwrapDek(kek, keyAccess.encrypted_dek);
-
-      return JSON.parse(await decryptData(envelope.vault)) as Vault;
-    } catch (e) {
-      DEK = null;
-      throw new Error(
-        `Senha incorreta ou cofre corrompido. Detalhe: ${getErrorDetails(e)}`,
-        { cause: e },
-      );
-    }
-  },
-
-  async encryptVault(
-    vault: Vault,
-    key_slots: KeyAccessMethod[]
-  ): Promise<EncryptedVault> {
-    if (!DEK) throw new Error("DEK não importada no Worker");
-
-    return {
-      version: VERSION,
-      cipher: CIPHER,
-      vault: await encryptData(JSON.stringify(vault)),
-      key_slots,
-    };
-  },
-
   async destroyKey() {
     DEK = null;
   },
-
-
 
   async verifyCredentials(
     vault: Vault,
