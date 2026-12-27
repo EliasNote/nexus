@@ -61,6 +61,9 @@ export const Home = () => {
   const [recoveryPhraseCopied, setRecoveryPhraseCopied] = useState(false);
   const [recoveryPhraseCopyError, setRecoveryPhraseCopyError] = useState(false);
   const [language, setLanguage] = useState("en");
+  const [newPassword, setNewPassword] = useState("");
+  const [isNewPasswordScreen, setIsNewPasswordScreen] = useState(false);
+  const [recoveryVault, setRecoveryVault] = useState<Vault | null>(null);
 
   // SSH auto-connect state
   const [sshConnectStatus, setSshConnectStatus] = useState<"idle" | "connecting" | "error">("idle");
@@ -175,6 +178,92 @@ export const Home = () => {
     setCurrentStep((prev) => prev - 1);
   };
 
+  const handleRecovery = async (recoveryInput: string) => {
+    const recoveryPhrase = recoveryInput.trim();
+    if (!recoveryPhrase) {
+      setErrorContent(t("home.enterRecoveryPhrase"));
+      return;
+    }
+
+    setIsLoading(true);
+    setErrorContent(null);
+
+    try {
+      const data = await exists();
+      if (!data) {
+        setErrorContent(t("home.vaultNotFound"));
+        return;
+      }
+
+      const oldEncryptedVault = await download();
+      if (!oldEncryptedVault) {
+        throw new Error(t("home.vaultReadError"));
+      }
+
+      const oldVault = await getCryptoService().decryptVault(
+        oldEncryptedVault,
+        true,
+        recoveryPhrase,
+      );
+
+      setRecoveryVault(oldVault);
+      setNewPassword("");
+      setIsNewPasswordScreen(true);
+    } catch (error) {
+      logger.error("Erro ao descriptografar a frase de recupera??o", error);
+      setErrorContent(
+        error instanceof Error
+          ? error.message
+          : t("home.unexpectedSyncError"),
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleCompleteRecovery = async () => {
+    if (!newPassword.trim()) {
+      setErrorContent(t("home.enterMasterPassword"));
+      return;
+    }
+    if (!recoveryVault) return;
+
+    setIsLoading(true);
+    setErrorContent(null);
+    try {
+      const {
+        vault: newVault,
+        encryptedVault: newEncryptedVault,
+        recoveryPhrase: newRecoveryPhrase,
+      } = await getCryptoService().setupInitialVault(
+        newPassword,
+        language,
+        recoveryVault,
+      );
+      await upload(newEncryptedVault);
+
+      setEncryptedVault(newEncryptedVault);
+      setVault(newVault);
+      setSummaryVault(await getCryptoService().getInitialData(newVault));
+      setRecoveryPhrase(newRecoveryPhrase);
+      setRecoveryPhraseCopied(false);
+      setRecoveryPhraseCopyError(false);
+      setIsNewPasswordScreen(false);
+      setIsRecoveryScreen(false);
+      setRecoveryVault(null);
+      setNewPassword("");
+    } catch (error) {
+      logger.error("Erro ao atualizar o acesso ao cofre", error);
+      setErrorContent(
+        error instanceof Error
+          ? error.message
+          : t("home.unexpectedSyncError"),
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleConcluir = async () => {
     try {
       if (!password) {
@@ -200,11 +289,7 @@ export const Home = () => {
 
         let vault: Vault;
         try {
-          vault = await getCryptoService().decryptVault(
-            encryptedVault,
-            false,
-            password,
-          );
+          vault = await getCryptoService().decryptVault(encryptedVault, false, password);
         } catch (error) {
           logger.error("Erro ao descriptografar", error);
           setErrorContent(t("home.incorrectPassword"));
@@ -384,7 +469,7 @@ export const Home = () => {
             </div>
           </Step>
         )}
-        {currentStep === 2 && !isLoading && (
+        {currentStep === 2 && (!isLoading || isRecoveryScreen) && (
           <Step key="step2" direction={direction}>
             <div className="flex w-[min(384px,calc(100vw-32px))] flex-col items-center gap-4">
               {!isRecoveryScreen && isFirstUse && (
@@ -455,7 +540,7 @@ export const Home = () => {
           </div>
         )}
       </section>
-      {isRecoveryScreen && (
+        {isRecoveryScreen && !isNewPasswordScreen && (
         <div
           className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
           onMouseDown={(event) => {
@@ -505,6 +590,12 @@ export const Home = () => {
               className="min-h-28 w-full resize-y border border-line-strong bg-surface-low p-3 text-sm text-primary placeholder:text-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             />
 
+            {errorContent && !isLoading && (
+              <p role="alert" className="mt-3 text-sm text-danger">
+                {errorContent}
+              </p>
+            )}
+
             <div className="mt-5 flex flex-row gap-2 justify-between">
               <GrayButton
                 text={t("home.backToPassword")}
@@ -513,8 +604,49 @@ export const Home = () => {
               />
               <BlueButton
                 text={t("home.recoverVaultAction")}
-                onClick={() => {}}
-                disabled={!recoveryInput.trim()}
+                onClick={() => void handleRecovery(recoveryInput)}
+                disabled={!recoveryInput.trim() || isLoading}
+                className="w-full px-4 py-2.5 sm:w-fit"
+              />
+            </div>
+          </section>
+        </div>
+      )}
+      {isRecoveryScreen && isNewPasswordScreen && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="new-recovery-password-title"
+            className="recovery-dialog w-full max-w-lg border border-line-strong bg-surface p-5 text-primary shadow-2xl sm:p-6"
+          >
+            <h2 id="new-recovery-password-title" className="text-lg font-bold">
+              {t("home.newRecoveryPasswordTitle")}
+            </h2>
+            <p className="mt-1 text-sm text-secondary">
+              {t("home.newRecoveryPasswordDescription")}
+            </p>
+            <div className="mt-5">
+              <Input
+                iconTop={KeyRound}
+                topName={t("home.masterPassword")}
+                placeholder={t("home.masterPassword")}
+                value={newPassword}
+                onChange={setNewPassword}
+                isPasswordIcon
+                autoFocus
+              />
+            </div>
+            {errorContent && !isLoading && (
+              <p role="alert" className="mt-3 text-sm text-danger">
+                {errorContent}
+              </p>
+            )}
+            <div className="mt-5 flex justify-end">
+              <BlueButton
+                text={t("home.saveNewRecoveryPassword")}
+                onClick={() => void handleCompleteRecovery()}
+                disabled={!newPassword.trim() || isLoading}
                 className="w-full px-4 py-2.5 sm:w-fit"
               />
             </div>

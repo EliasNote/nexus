@@ -155,8 +155,9 @@ function mountBinaryAnimation(canvas: HTMLCanvasElement, {
   glitchSpeed = 44,
   theme = "auto",
 }: NexusLetterBinaryBgProps = {}) {
-  const ctx = canvas.getContext("2d", { alpha: false });
-  if (!ctx) return { destroy: () => {}, setPaused: (_value: boolean) => {} };
+  const context = canvas.getContext("2d", { alpha: false });
+  if (!context) return { destroy: () => {}, setPaused: (_value: boolean) => {} };
+  const ctx = context;
 
   const size = Number.isFinite(fontSize) && fontSize > 0 ? fontSize : 13;
   const speed = Number.isFinite(glitchSpeed) && glitchSpeed > 0 ? Math.max(1, glitchSpeed) : 44;
