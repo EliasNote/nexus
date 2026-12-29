@@ -121,8 +121,9 @@ Storage provider IDs, adapters, platform availability, and readiness rules are d
 
 ## 📌 Important Notes
 
-- **Master password:** Nexus uses a decentralized, _zero-knowledge_ architecture, so **no server stores your master password**. If you lose it, **it cannot be recovered**, and the vault cannot be restored without a valid backup.
-- **Backups:** Use the export feature in settings to periodically create secure backups of your encrypted vault.
+- **Master password:** Nexus uses a decentralized, _zero-knowledge_ architecture. Your master password is never stored on a server and cannot be recovered if forgotten.
+- **Recovery phrase:** If recovery is enabled for your vault, you can use your recovery phrase to regain access and set a new master password. Keep your recovery phrase in a safe place.
+- **Backups:** Regularly export encrypted backups of your vault. A recovery phrase cannot restore lost or deleted vault data on its own.
 
 ---
 
