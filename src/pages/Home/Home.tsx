@@ -99,7 +99,7 @@ export const Home = () => {
       logger.debug("Configuracoes carregadas");
     };
     if (isDesktop) init();
-  }, [setActiveProvider, setVaultPath]);
+  }, [isDesktop, setActiveProvider, setVaultPath]);
 
   useEffect(() => {
     if (currentStep !== 1 || !isDesktop) return;
@@ -126,7 +126,12 @@ export const Home = () => {
         } catch (e) {
           if (!mounted) return;
           logger.error("Falha ao auto-conectar SSH", e);
-          setSshConnectError(t("ssh.reconnectFailed"));
+          const detail = e instanceof Error ? e.message : String(e ?? "");
+          setSshConnectError(
+            detail.startsWith("HOST_KEY_CHANGED:")
+              ? t("ssh.hostKeyChangedReconnect")
+              : t("ssh.reconnectFailed"),
+          );
           setSshConnectStatus("error");
         }
       }
@@ -135,15 +140,7 @@ export const Home = () => {
     connect();
 
     return () => { mounted = false; };
-  }, [currentStep, isDesktop, activeProvider, t]);
-
-  // Limpa erro SSH quando conecta com sucesso (via SshSteps manual)
-  useEffect(() => {
-    if (activeProvider === "ssh") {
-      setSshConnectError(null);
-      setSshConnectStatus("idle");
-    }
-  }, [activeProvider]);
+  }, [currentStep, isDesktop, activeProvider, setActiveProvider, t]);
 
   useEffect(() => {
     if (currentStep !== 2 || !activeProvider) {
@@ -357,7 +354,7 @@ export const Home = () => {
     navigate(dashboardRoute);
   };
 
-  const isSshConnecting = sshConnectStatus === "connecting";
+  const isSshConnecting = sshConnectStatus === "connecting" && activeProvider !== "ssh";
 
   const canContinue = !isSshConnecting && activeProvider
     ? STORAGE_PROVIDERS[activeProvider].canContinue({
@@ -421,7 +418,7 @@ export const Home = () => {
                   </div>
                 </div>
               )}
-              {sshConnectError && sshConnectStatus !== "idle" && (
+              {sshConnectError && sshConnectStatus !== "idle" && activeProvider !== "ssh" && (
                 <div className="w-full max-w-[384px] mb-2 p-3 border border-line-strong bg-surface-low text-primary text-sm flex items-start gap-2 animate-slide-down">
                   <AlertCircle className="text-warning" />
                   <div className="flex-1">

@@ -23,7 +23,7 @@
 
 **Nexus** encrypts and decrypts your password vault on your device. You choose where to store the encrypted vault, and you can use Nexus without a central Nexus server.
 
-**Nexus Web** syncs with Google Drive. **Nexus Desktop** supports local files, GitHub repositories, and [remote folders over SSH/SFTP](#ssh-and-sftp-on-desktop).
+[Choose a storage provider](#storage-providers) for your vault. Nexus Desktop supports local folders, Git/GitHub, and SSH/SFTP. Nexus Web uses Google Drive.
 
 Nexus began as a capstone project for the Information Systems program at IFPR Campus Palmas, Brazil.
 
@@ -33,11 +33,6 @@ Nexus began as a capstone project for the Information Systems program at IFPR Ca
 
 - 🔒 **Privacy and control.** Nexus encrypts your vault locally before sending it to a remote storage provider.
 - 🛡️ **Envelope encryption.** A Data Encryption Key (DEK) encrypts your credentials with AES-256-GCM. Nexus uses Argon2id to derive a Key Encryption Key (KEK) from your master password to protect the DEK.
-- 🔄 **Storage providers**
-  - **Local** — Save the vault directly to your computer (Desktop).
-  - **Git/GitHub** — Sync the vault automatically through a GitHub repository (Desktop).
-  - **SSH/SFTP** — Read and write the vault in a remote folder on a server you control or have permission to use (Desktop).
-  - **Google Drive** — Store the vault in the private `appDataFolder` space (Web).
 - 🔍 **Security audit**
   - Check for breached passwords through the *Have I Been Pwned* API using *k-anonymity*.
   - Identify weak passwords with `zxcvbn` and find reused passwords.
@@ -48,11 +43,53 @@ Nexus began as a capstone project for the Information Systems program at IFPR Ca
 
 ---
 
-## SSH and SFTP on Desktop
+## Storage providers
+
+| Provider | Platform | Where the encrypted vault lives | What you need |
+| --- | --- | --- | --- |
+| [Local](#local) | Desktop | A folder on your computer | Read and write access to the folder |
+| [Git/GitHub](#git-and-github) | Desktop | A GitHub repository | A GitHub account with read and write access to the repository |
+| [SSH/SFTP](#ssh-and-sftp-on-desktop) | Desktop | A remote folder | An SSH account, SFTP access, and permission to write to the folder |
+| [Google Drive](#google-drive) | Web | The app’s private `appDataFolder` in Google Drive | A Google account and authorization for Nexus |
+
+Your provider controls access to the encrypted file. Your Nexus master password unlocks its contents.
+
+### Local
+
+Choose **Local** to keep your vault on one computer without a hosting account or network connection.
+
+1. Open Nexus Desktop and select **Local**.
+2. Choose a folder where you can read and write files. To reopen an existing vault, choose the folder that contains it.
+3. Create a vault or unlock the existing one with your master password.
+
+Local storage does not sync changes to other devices. Keep an encrypted backup on a separate device in case you lose access to the computer.
+
+### Git and GitHub
+
+Choose **Git** to sync your encrypted vault through a GitHub repository and keep a history of changes.
+
+1. Create a private GitHub repository or choose an existing one that you can read and write to.
+2. Select **Git** in Nexus Desktop and follow the prompts to connect to GitHub.
+3. Specify the repository that should hold your vault. On another computer, connect to the same repository to access the same vault.
+4. Create or unlock your vault. Let synchronization finish before editing it on another device.
+
+Git history can retain older encrypted versions of the vault. Limit repository access and keep tokens and private keys out of the repository.
+
+### Google Drive
+
+Choose **Google Drive** to access your vault from Nexus Web.
+
+1. Open Nexus Web and select **Google Drive**.
+2. Sign in with the Google account you want to use and authorize Nexus.
+3. Create a vault or unlock your existing one. Use the same Google account when opening Nexus Web on another device.
+
+Nexus uses Google Drive’s private `appDataFolder`. You do not need to create or select a folder in My Drive. If you run Nexus Web from source, [configure Google OAuth](#3-configure-google-drive-optional-web-only) first.
+
+### SSH and SFTP on Desktop
 
 Nexus uses SSH to authenticate to a remote server and SFTP to access your encrypted vault. The server can be another computer, a VM, or a hosted server. It needs an SSH server with SFTP enabled and an account with read and write access to the vault folder.
 
-### Connect to a remote folder
+#### Connect to a remote folder
 
 1. Select **SSH** in Nexus Desktop. Enter the server hostname or IP address, SSH port (usually `22`), and remote username.
 2. Enter the remote folder path, or leave it blank to browse after connecting. For example, use `/home/alex/vault` on Linux or `/C:/Users/alex/Documents/vault` on Windows OpenSSH.
@@ -60,7 +97,7 @@ Nexus uses SSH to authenticate to a remote server and SFTP to access your encryp
 4. On the first connection, compare the host key fingerprint with a trusted copy from the server administrator before accepting it. Nexus records accepted host keys in `~/.ssh/known_hosts`. If a key changes unexpectedly, stop and verify the new fingerprint before continuing.
 5. Select the vault folder and save your settings.
 
-### Authentication methods
+#### Authentication methods
 
 | Method | What to enter in Nexus |
 | --- | --- |
@@ -74,7 +111,9 @@ For key authentication, authorize the **public key** on the server for the remot
 
 **Authentication order.** Selecting a private key makes it the only method Nexus tries. If the key fails, Nexus stops. With no key selected, an explicitly entered SSH password takes priority. When both fields are blank, Nexus tries the SSH agent, the default key files, and finally a saved SSH password.
 
-**Automatic reconnection.** After a successful connection, Nexus can save the SSH password or key passphrase in the operating system’s credential manager. When reconnecting with a protected key, keep the same private key path and leave the passphrase blank to use the saved value. SSH credentials grant access to the remote folder. Your Nexus master password unlocks the vault.
+**Automatic reconnection.** After a successful connection, Nexus can save the SSH password or key passphrase in the operating system’s credential manager. When reconnecting with a protected key, keep the same private key path and leave the passphrase blank to use the saved value. Other applications running under your operating system account may also be able to use keys loaded in the SSH agent.
+
+**Saving the vault.** Nexus writes changes to a temporary file in the same remote folder, then replaces the vault using `posix-rename@openssh.com`. If the server lacks this extension, the connection can succeed but Nexus refuses to overwrite the vault. Verify that you can save and reopen a test vault before relying on a new server.
 
 ---
 

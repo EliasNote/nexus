@@ -11,8 +11,8 @@ import {
   X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { invoke } from "@tauri-apps/api/core";
 import {
+  disconnectSsh,
   getSshHomeDir,
   initialize,
   listSshDir,
@@ -97,13 +97,30 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
     list: [],
     index: -1,
   });
+  const hasUnconfirmedSessionRef = useRef(false);
+
+  const discardUnconfirmedSession = useCallback(() => {
+    if (!hasUnconfirmedSessionRef.current) return;
+    hasUnconfirmedSessionRef.current = false;
+    void disconnectSsh().catch(() => {});
+    if (useCloudStore.getState().activeProvider === "ssh") {
+      setActiveProvider(null);
+    }
+  }, [setActiveProvider]);
+
+  const handleCancelClose = useCallback(() => {
+    discardUnconfirmedSession();
+    onClose?.();
+  }, [discardUnconfirmedSession, onClose]);
 
   useEffect(() => {
     const loadSavedConfig = async () => {
       const settings = await loadSettings();
       if (settings?.config) {
         setHost(settings.config.host ?? "");
-        setPort(settings.config.port ?? port);
+        if (settings.config.port) {
+          setPort(settings.config.port);
+        }
         setUsername(settings.config.username ?? "");
         setPath(settings.config.path ?? "");
         setPrivateKeyPath(settings.config.privateKeyPath ?? "");
@@ -176,8 +193,17 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
     const trimmedHost = host.trim();
     const trimmedPort = port.trim();
     const trimmedUser = username.trim();
-    const hasCustomPath = path.trim().length > 0;
-    const initialPath = hasCustomPath ? normalizeSshPath(path) : ".";
+    const rawTrimmedPath = path.trim();
+    const hasCustomPath = rawTrimmedPath.length > 0;
+    const isTildePath =
+      rawTrimmedPath === "~" ||
+      rawTrimmedPath.startsWith("~/") ||
+      rawTrimmedPath.startsWith("~\\");
+    const initialPath = !hasCustomPath
+      ? "."
+      : isTildePath
+        ? rawTrimmedPath
+        : normalizeSshPath(rawTrimmedPath);
 
     if (!trimmedHost || !trimmedUser) {
       setError(t("ssh.errorFields"));
@@ -194,12 +220,38 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
       privateKeyPath: privateKeyPath.trim() || undefined,
     };
 
+    let startPath: string;
     try {
       setStep("loading");
       await initialize(config, trustedFingerprint);
-      if (password) await invoke("save_ssh_secret", { host: trimmedHost, port: trimmedPort, username: trimmedUser, kind: "password", secret: password });
-      if (keyPassphrase) await invoke("save_ssh_secret", { host: trimmedHost, port: trimmedPort, username: trimmedUser, kind: "key-passphrase", secret: keyPassphrase });
+      hasUnconfirmedSessionRef.current = true;
+
+      const resolvedHome = await getSshHomeDir();
+      const normalizedHome = resolvedHome ? normalizeSshPath(resolvedHome) : null;
+      if (!hasCustomPath) {
+        startPath = normalizedHome ?? "/";
+      } else if (isTildePath) {
+        const suffix = rawTrimmedPath.slice(1).replace(/^[\\/]+/, "");
+        startPath = suffix
+          ? joinSshPath(normalizedHome ?? "/", suffix)
+          : (normalizedHome ?? "/");
+      } else {
+        startPath = initialPath;
+      }
+
+      setRemoteHomeDir(normalizedHome);
+      setConnectedInitialPath(startPath);
+      setDirCache({});
+      setExpandedPaths({});
+      historyRef.current = { list: [], index: -1 };
+      setBrowserHistory([]);
+      setBrowserHistoryIndex(-1);
+      setStep("browser");
     } catch (err) {
+      if (hasUnconfirmedSessionRef.current) {
+        hasUnconfirmedSessionRef.current = false;
+        void disconnectSsh().catch(() => {});
+      }
       const detail = err instanceof Error ? err.message : String(err ?? "");
       if (detail.startsWith("HOST_KEY_UNKNOWN:")) {
         setHostKeyFingerprint(detail.slice("HOST_KEY_UNKNOWN:".length));
@@ -208,32 +260,13 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
       }
       if (detail.startsWith("HOST_KEY_CHANGED:")) {
         setChangedHostKeyFingerprint(detail.slice("HOST_KEY_CHANGED:".length));
-        setError(isEn
-          ? "The SSH host key has changed. Connection was blocked. Verify the new fingerprint with your server administrator."
-          : "A chave SSH do servidor mudou. A conexão foi bloqueada. Confirme a nova fingerprint com o administrador do servidor.");
-        setStep("error");
+        setStep("config");
         return;
       }
       setError(detail || t("ssh.errorConnection"));
       setStep("error");
       return;
     }
-
-    const resolvedHome = await getSshHomeDir();
-    const normalizedHome = resolvedHome ? normalizeSshPath(resolvedHome) : null;
-    const startPath = hasCustomPath
-      ? initialPath
-      : (normalizedHome ?? "/");
-
-    setRemoteHomeDir(normalizedHome);
-    setConnectedInitialPath(startPath);
-    setActiveProvider("ssh");
-    setDirCache({});
-    setExpandedPaths({});
-    historyRef.current = { list: [], index: -1 };
-    setBrowserHistory([]);
-    setBrowserHistoryIndex(-1);
-    setStep("browser");
 
     try {
       await fetchDirectory("/");
@@ -378,8 +411,8 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
       }
 
       await saveSettings("ssh", null, finalConfig);
-      if (password) await invoke("save_ssh_secret", { host: finalConfig.host, port: finalConfig.port, username: finalConfig.username, kind: "password", secret: password });
-      if (keyPassphrase) await invoke("save_ssh_secret", { host: finalConfig.host, port: finalConfig.port, username: finalConfig.username, kind: "key-passphrase", secret: keyPassphrase });
+      hasUnconfirmedSessionRef.current = false;
+      setActiveProvider("ssh");
       setPath(finalPath);
       setStep("success");
 
@@ -415,14 +448,40 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
         {changedHostKeyFingerprint && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/60 p-4" role="alertdialog" aria-modal="true" aria-labelledby="ssh-host-key-changed-title">
             <div className="w-full max-w-md border border-line-strong bg-surface p-5 text-primary shadow-2xl">
-              <h3 id="ssh-host-key-changed-title" className="font-bold text-danger">{t("ssh.hostKeyChangedTitle")}</h3>
-              <p className="mt-3 text-sm text-muted">{isEn ? `The key presented by ${host}:${port} differs from the saved key. Connection is blocked. Verify this fingerprint with your server administrator.` : `A chave apresentada por ${host}:${port} é diferente da chave salva. A conexão foi bloqueada. Confirme esta fingerprint com o administrador do servidor.`}</p>
+              <div className="flex items-center gap-2 text-danger">
+                <AlertCircle size={20} />
+                <h3 id="ssh-host-key-changed-title" className="font-bold">{t("ssh.hostKeyChangedTitle")}</h3>
+              </div>
+              <p className="mt-3 text-sm text-muted">
+                {isEn
+                  ? `The key presented by ${host}:${port} differs from the saved key. This can indicate a man-in-the-middle attack or a server reinstall. Only replace the saved key if you verified this fingerprint with your server administrator.`
+                  : `A chave apresentada por ${host}:${port} é diferente da chave salva. Isso pode indicar interceptação de rede (MITM) ou reinstalação do servidor. Só atualize a chave se tiver confirmado esta fingerprint com o administrador.`}
+              </p>
               <details className="mt-3 text-xs text-muted">
                 <summary className="cursor-pointer">{isEn ? "Technical details" : "Detalhes técnicos"}</summary>
                 <p className="mt-2">{host}:{port}</p>
                 <code className="mt-2 block break-all border border-line bg-surface-low p-3">SHA256 (hex): {changedHostKeyFingerprint}</code>
               </details>
-              <button type="button" onClick={() => setChangedHostKeyFingerprint(null)} className="mt-5 w-full cursor-pointer border border-line-strong px-3 py-2 text-sm">{isEn ? "Close" : "Fechar"}</button>
+              <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const fingerprint = changedHostKeyFingerprint;
+                    setChangedHostKeyFingerprint(null);
+                    void connectSSH(undefined, fingerprint);
+                  }}
+                  className="cursor-pointer border border-red-500/60 bg-red-500/10 px-3 py-2 text-xs font-bold text-danger transition-colors hover:bg-red-500/20"
+                >
+                  {isEn ? "Trust new key and update" : "Confiar na nova chave e atualizar"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChangedHostKeyFingerprint(null)}
+                  className="cursor-pointer bg-brand px-3.5 py-2 text-xs font-bold text-white"
+                >
+                  {isEn ? "Cancel" : "Cancelar"}
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -462,6 +521,7 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
               <button
                 type="button"
                 onClick={() => {
+                  discardUnconfirmedSession();
                   setStep("config");
                   setError("");
                 }}
@@ -476,7 +536,7 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
             {step !== "loading" && step !== "success" && (
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleCancelClose}
                 aria-label={t("ssh.close")}
                 className="cursor-pointer p-1 text-muted transition-colors hover:bg-surface-raised hover:text-primary"
               >
@@ -523,19 +583,6 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
             </div>
 
             <div className="space-y-1">
-              <label className="block text-[11px] font-medium uppercase tracking-wider text-muted">
-                {isEn ? "Private key passphrase (optional)" : "Frase secreta da chave (opcional)"}
-              </label>
-              <input
-                type="password"
-                value={keyPassphrase}
-                onChange={(event) => setKeyPassphrase(event.target.value)}
-                placeholder={isEn ? "Stored in the system credential manager" : "Salva no gerenciador seguro do sistema"}
-                className="w-full border border-line-strong bg-surface px-3 py-2.5 text-sm text-primary outline-none placeholder:text-faint focus:border-line-focus"
-              />
-            </div>
-
-            <div className="space-y-1">
               <label className="block text-[11px] font-bold uppercase tracking-wider text-muted">
                 {t("ssh.username")} *
               </label>
@@ -545,6 +592,27 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
                 placeholder={t("ssh.username")}
                 className="w-full border border-line-strong bg-surface px-3 py-2.5 text-sm text-primary outline-none placeholder:text-faint focus:border-line-focus"
               />
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-[11px] font-medium uppercase tracking-wider text-muted">
+                {isEn ? "Initial directory (optional)" : "Pasta inicial (opcional)"}
+              </label>
+              <input
+                value={path}
+                onChange={(event) => setPath(event.target.value)}
+                placeholder={
+                  isEn
+                    ? "Example: /home/user/.nexus"
+                    : "Exemplo: /home/usuario/.nexus"
+                }
+                className="w-full border border-line-strong bg-surface px-3 py-2.5 text-sm text-primary outline-none placeholder:text-faint focus:border-line-focus"
+              />
+              <p className="text-[11px] text-faint">
+                {isEn
+                  ? "Leave empty to open a remote file browser after connecting"
+                  : "Deixe vazio para abrir o navegador de arquivos remoto após conectar"}
+              </p>
             </div>
 
             <div className="pt-1">
@@ -557,27 +625,6 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
               </div>
               <p className="text-center text-[11px] text-faint">
                 {t("ssh.optionalHint")}
-              </p>
-            </div>
-
-            <div className="space-y-1">
-              <label className="block text-[11px] font-medium uppercase tracking-wider text-muted">
-                {isEn ? "Initial directory (optional)" : "Pasta inicial (opcional)"}
-              </label>
-              <input
-                value={path}
-                onChange={(event) => setPath(event.target.value)}
-                placeholder={
-                  isEn
-                    ? "Example: /home/user/.nexus/vault.json"
-                    : "Exemplo: /home/usuario/.nexus/vault.json"
-                }
-                className="w-full border border-line-strong bg-surface px-3 py-2.5 text-sm text-primary outline-none placeholder:text-faint focus:border-line-focus"
-              />
-              <p className="text-[11px] text-faint">
-                {isEn
-                  ? "Leave empty to open a remote file browser after connecting"
-                  : "Deixe vazio para abrir o navegador de arquivos remoto após conectar"}
               </p>
             </div>
 
@@ -616,6 +663,19 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
                     ? "Example: C:\\Users\\user\\.ssh\\id_ed25519"
                     : "Exemplo: C:\\Users\\usuario\\.ssh\\id_ed25519"
                 }
+                className="w-full border border-line-strong bg-surface px-3 py-2.5 text-sm text-primary outline-none placeholder:text-faint focus:border-line-focus"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-[11px] font-medium uppercase tracking-wider text-muted">
+                {isEn ? "Private key passphrase (optional)" : "Frase secreta da chave (opcional)"}
+              </label>
+              <input
+                type="password"
+                value={keyPassphrase}
+                onChange={(event) => setKeyPassphrase(event.target.value)}
+                placeholder={isEn ? "Stored in the system credential manager" : "Salva no gerenciador seguro do sistema"}
                 className="w-full border border-line-strong bg-surface px-3 py-2.5 text-sm text-primary outline-none placeholder:text-faint focus:border-line-focus"
               />
             </div>
@@ -705,7 +765,7 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
               <div className="flex shrink-0 items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={handleCancelClose}
                   disabled={isApplyingFolder}
                   className="cursor-pointer border border-line-strong bg-surface-low px-3.5 py-2 text-xs font-bold text-secondary transition-colors hover:border-line-focus hover:bg-surface-raised hover:text-primary disabled:opacity-50"
                 >
