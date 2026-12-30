@@ -16,6 +16,7 @@ export async function initialize (config: SSHConfig, trustedFingerprint?: string
       username: config.username,
       caminho: config.path,
       password: config.password?.trim() || null,
+      keyPassphrase: config.keyPassphrase || null,
       privateKeyPath: config.privateKeyPath?.trim() || null,
       trustedFingerprint: trustedFingerprint ?? null,
     });

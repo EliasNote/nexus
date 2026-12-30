@@ -515,7 +515,6 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
                   onChange={(event) => setPort(event.target.value)}
                   type="number"
                   min="1"
-                  defaultValue="22"
                   placeholder="22"
                   aria-label={t("ssh.port")}
                   className="w-full border border-line-strong bg-surface px-3 py-2.5 text-sm text-primary outline-none placeholder:text-faint focus:border-line-focus"
