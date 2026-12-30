@@ -50,6 +50,7 @@ export interface SSHConfig {
   username: string;
   path: string;
   password?: string;
+  keyPassphrase?: string;
   privateKeyPath?: string;
 }
 

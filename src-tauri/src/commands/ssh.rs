@@ -21,6 +21,37 @@ pub struct SshConnection {
 #[derive(Default)]
 pub struct SshState(pub Mutex<Option<SshConnection>>);
 
+fn credential_entry(host: &str, port: &str, username: &str, kind: &str) -> Result<keyring::Entry, String> {
+    let normalized_port = port.trim().parse::<u16>().map(|value| value.to_string()).unwrap_or_else(|_| port.trim().to_string());
+    keyring::Entry::new("com.elias.nexus.ssh", &format!("{}:{}:{}:{}", host.trim().to_lowercase(), normalized_port, username.trim(), kind))
+        .map_err(|e| format!("Não foi possível acessar o gerenciador de credenciais: {}", e))
+}
+
+fn read_credential(host: &str, port: &str, username: &str, kind: &str) -> Result<Option<String>, String> {
+    match credential_entry(host, port, username, kind)?.get_password() {
+        Ok(secret) => Ok(Some(secret)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(error) => Err(format!("Não foi possível ler a credencial segura: {}", error)),
+    }
+}
+
+#[tauri::command]
+pub async fn save_ssh_secret(host: String, port: String, username: String, kind: String, secret: String) -> Result<(), String> {
+    if !matches!(kind.as_str(), "password" | "key-passphrase") { return Err("Tipo de credencial inválido.".into()); }
+    credential_entry(&host, &port, &username, &kind)?.set_password(&secret)
+        .map_err(|e| format!("Não foi possível salvar a credencial segura: {}", e))
+}
+
+#[tauri::command]
+pub async fn delete_ssh_secret(host: String, port: String, username: String, kind: String) -> Result<(), String> {
+    if !matches!(kind.as_str(), "password" | "key-passphrase") { return Err("Tipo de credencial inválido.".into()); }
+    match credential_entry(&host, &port, &username, &kind)?.delete_credential() {
+        Ok(()) => Ok(()),
+        Err(keyring::Error::NoEntry) => Ok(()),
+        Err(e) => Err(format!("Não foi possível remover a credencial segura: {}", e)),
+    }
+}
+
 // Timeouts
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const READ_WRITE_TIMEOUT: Duration = Duration::from_secs(15);
@@ -96,6 +127,7 @@ pub async fn connect_ssh(
     username: String,
     caminho: String,
     password: Option<String>,
+    key_passphrase: Option<String>,
     private_key_path: Option<String>,
     trusted_fingerprint: Option<String>,
 ) -> Result<(), String> {
@@ -183,33 +215,80 @@ pub async fn connect_ssh(
         CheckResult::Failure => return Err("Não foi possível verificar a chave SSH do servidor.".into()),
     }
 
-    if let Some(pass) = password.filter(|p| !p.is_empty()) {
-        sess.userauth_password(&username, &pass)
-            .map_err(|e| format!("Falha na senha: {}", e))?;
-    } else if let Some(key_path) = private_key_path.filter(|k| !k.is_empty()) {
-        sess.userauth_pubkey_file(&username, None, Path::new(&key_path), None)
-            .map_err(|e| format!("Falha na chave SSH: {}", e))?;
+    let supplied_password = password.clone().filter(|value| !value.is_empty());
+    let supplied_key_passphrase = key_passphrase.clone().filter(|value| !value.is_empty());
+    let stored_password = read_credential(host, &port_number.to_string(), &username, "password")?;
+    let stored_key_passphrase = read_credential(host, &port_number.to_string(), &username, "key-passphrase")?;
+    let password = password.filter(|p| !p.is_empty()).or(stored_password);
+    let key_passphrase = key_passphrase.filter(|p| !p.is_empty()).or(stored_key_passphrase);
+    let mut auth_errors = Vec::new();
+    let mut key_paths = Vec::new();
+    let has_explicit_key = private_key_path.as_ref().is_some_and(|k| !k.trim().is_empty());
+    if let Some(key_path) = private_key_path.filter(|k| !k.trim().is_empty()) {
+        key_paths.push(PathBuf::from(key_path.trim()));
     } else {
-        let home = std::env::var("USERPROFILE")
-            .or_else(|_| std::env::var("HOME"))
-            .unwrap_or_default();
-
-        let chave_ed25519 = PathBuf::from(&home).join(".ssh").join("id_ed25519");
-        let chave_rsa = PathBuf::from(&home).join(".ssh").join("id_rsa");
-
-        if chave_ed25519.exists() {
-            sess.userauth_pubkey_file(&username, None, &chave_ed25519, None)
-                .map_err(|e| format!("Falha com id_ed25519: {}", e))?;
-        } else if chave_rsa.exists() {
-            sess.userauth_pubkey_file(&username, None, &chave_rsa, None)
-                .map_err(|e| format!("Falha com id_rsa: {}", e))?;
-        } else {
-            return Err("Informe uma senha ou o caminho para uma chave SSH.".into());
+        let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default();
+        key_paths.push(PathBuf::from(&home).join(".ssh").join("id_ed25519"));
+        key_paths.push(PathBuf::from(&home).join(".ssh").join("id_rsa"));
+    }
+    for key_path in key_paths {
+        if !key_path.exists() {
+            if has_explicit_key { auth_errors.push("O arquivo da chave SSH informado não foi encontrado.".to_string()); }
+            continue;
+        }
+        if !key_path.is_file() { auth_errors.push("O caminho da chave não é um arquivo.".to_string()); continue; }
+        match sess.userauth_pubkey_file(&username, None, &key_path, key_passphrase.as_deref()) {
+            Ok(()) if sess.authenticated() => break,
+            Ok(()) => {},
+            Err(e) => auth_errors.push(format!("Chave SSH: {}", e)),
+        }
+    }
+    if !sess.authenticated() {
+        match sess.agent() {
+            Ok(mut agent) => match agent.connect() {
+                Ok(()) => match agent.list_identities() {
+                    Ok(()) => match agent.identities() {
+                        Ok(identities) if identities.is_empty() => auth_errors.push("O ssh-agent está ativo, mas não tem identidades carregadas.".into()),
+                        Ok(identities) => for identity in identities {
+                            match agent.userauth(&username, &identity) {
+                                Ok(()) if sess.authenticated() => break,
+                                Ok(()) => {},
+                                Err(e) => auth_errors.push(format!("Agente SSH: {}", e)),
+                            }
+                        },
+                        Err(e) => auth_errors.push(format!("Não foi possível listar identidades do ssh-agent: {}", e)),
+                    },
+                    Err(e) => auth_errors.push(format!("Não foi possível consultar identidades do ssh-agent: {}", e)),
+                },
+                Err(e) => auth_errors.push(format!("Não foi possível conectar ao ssh-agent: {}", e)),
+            },
+            Err(e) => auth_errors.push(format!("Agente SSH indisponível: {}", e)),
+        }
+    }
+    if !sess.authenticated() {
+        if let Some(pass) = password {
+            if let Err(e) = sess.userauth_password(&username, &pass) { auth_errors.push(format!("Senha SSH: {}", e)); }
         }
     }
 
     if !sess.authenticated() {
-        return Err("Não foi possível autenticar no servidor.".into());
+        if auth_errors.is_empty() {
+            return Err("Nenhum m?todo SSH autenticou. Informe uma chave, inicie o agente ou configure uma senha.".into());
+        }
+        return Err(format!("Falha na autentica??o SSH: {}", auth_errors.join("; ")));
+    }
+
+    // Persist supplied secrets from the native command after a successful login.
+    // This keeps the credential save tied to the same host/port/user identity used for lookup.
+    if let Some(secret) = supplied_password {
+        credential_entry(host, &port_number.to_string(), &username, "password")?
+            .set_password(&secret)
+            .map_err(|e| format!("Conectou, mas não foi possível salvar a senha no gerenciador do sistema: {}", e))?;
+    }
+    if let Some(secret) = supplied_key_passphrase {
+        credential_entry(host, &port_number.to_string(), &username, "key-passphrase")?
+            .set_password(&secret)
+            .map_err(|e| format!("Conectou, mas não foi possível salvar a frase secreta da chave no gerenciador do sistema: {}", e))?;
     }
 
     let folder_path = {

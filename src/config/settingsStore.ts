@@ -1,6 +1,7 @@
 import { LazyStore } from "@tauri-apps/plugin-store";
 import type { PersistedStorageProvider } from "@/hooks/providers/registry";
 import type { SSHConfig } from "@/hooks/types";
+import { invoke } from "@tauri-apps/api/core";
 
 const store = new LazyStore("settings.json");
 
@@ -15,9 +16,29 @@ export async function saveSettings(
   vaultPath: string | null,
   config: SSHConfig | null,
 ): Promise<void> {
+  const previousProvider = await store.get<SavedSettings["provider"]>("provider");
+  const previousConfig = await store.get<SSHConfig>("config");
+  const identityChanged = Boolean(previousConfig && config && (
+    previousConfig.host.trim().toLowerCase() !== config.host.trim().toLowerCase() ||
+    previousConfig.port.trim() !== config.port.trim() ||
+    previousConfig.username.trim() !== config.username.trim()
+  ));
+  if (previousProvider === "ssh" && previousConfig && (provider !== "ssh" || identityChanged)) {
+    for (const kind of ["password", "key-passphrase"]) {
+      await invoke("delete_ssh_secret", {
+        host: previousConfig.host,
+        port: previousConfig.port,
+        username: previousConfig.username,
+        kind,
+      });
+    }
+  }
   if (vaultPath) await store.set("vaultPath", vaultPath);
   await store.set("provider", provider);
-  if (config) await store.set("config", config);
+  if (config) {
+    const { password: _password, keyPassphrase: _keyPassphrase, ...safeConfig } = config;
+    await store.set("config", safeConfig);
+  }
   await store.save();
 }
 
