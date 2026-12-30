@@ -22,6 +22,7 @@ import { BlueButton } from "./components/BlueButton";
 import { GrayButton } from "./components/GrayButton";
 import { logger } from "@/utils/logger";
 import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import { LanguageSelect } from "@/components/LanguageSelect";
 import { initialize } from "@/hooks/providers/ssh/sshSync";
 import { copyToClipboard } from "@/utils/utils";
@@ -60,7 +61,9 @@ export const Home = () => {
   const [recoveryPhrase, setRecoveryPhrase] = useState<string | null>(null);
   const [recoveryPhraseCopied, setRecoveryPhraseCopied] = useState(false);
   const [recoveryPhraseCopyError, setRecoveryPhraseCopyError] = useState(false);
-  const [language, setLanguage] = useState("en");
+  const [language, setLanguage] = useState(() =>
+    (i18n.resolvedLanguage ?? i18n.language).startsWith("en") ? "en-US" : "pt-BR",
+  );
   const [newPassword, setNewPassword] = useState("");
   const [isNewPasswordScreen, setIsNewPasswordScreen] = useState(false);
   const [recoveryVault, setRecoveryVault] = useState<Vault | null>(null);

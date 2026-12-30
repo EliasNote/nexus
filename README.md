@@ -9,10 +9,10 @@
   </blockquote>
 
   <p>
-    <img src="https://img.shields.io/badge/React-19.2.5-blue?style=flat-square&logo=react" alt="React" />
-    <img src="https://img.shields.io/badge/TypeScript-Ready-blue?style=flat-square&logo=typescript" alt="TypeScript" />
-    <img src="https://img.shields.io/badge/TailwindCSS-4.2.4-38bdf8?style=flat-square&logo=tailwindcss" alt="Tailwind CSS" />
-    <img src="https://img.shields.io/badge/Tauri-2.11.1-orange?style=flat-square&logo=tauri" alt="Tauri" />
+    <img src="https://img.shields.io/badge/React-19.2.5-blue?style=flat-square&amp;logo=react" alt="React" />
+    <img src="https://img.shields.io/badge/TypeScript-Ready-blue?style=flat-square&amp;logo=typescript" alt="TypeScript" />
+    <img src="https://img.shields.io/badge/TailwindCSS-4.2.4-38bdf8?style=flat-square&amp;logo=tailwindcss" alt="Tailwind CSS" />
+    <img src="https://img.shields.io/badge/Tauri-2.11.1-orange?style=flat-square&amp;logo=tauri" alt="Tauri" />
     <img src="https://img.shields.io/badge/License-Apache--2.0-green?style=flat-square" alt="License" />
   </p>
 </div>
@@ -21,46 +21,77 @@
 
 ## 📖 About the Project
 
-**Nexus** is a modern password manager focused on **decentralization, privacy, and user sovereignty**. Unlike traditional centralized solutions, Nexus ensures that encryption, decryption, and storage operations take place entirely on the user's device, eliminating the need for a central server.
+**Nexus** encrypts and decrypts your password vault on your device. You choose where to store the encrypted vault, and you can use Nexus without a central Nexus server.
 
-The project has **Web** (with Google Drive sync) and **Desktop** (with local, Git/GitHub, and SSH storage) versions. It was created as a capstone project for the Information Systems program at IFPR Campus Palmas, Brazil.
+**Nexus Web** syncs with Google Drive. **Nexus Desktop** supports local files, GitHub repositories, and [remote folders over SSH/SFTP](#ssh-and-sftp-on-desktop).
+
+Nexus began as a capstone project for the Information Systems program at IFPR Campus Palmas, Brazil.
 
 ---
 
 ## ✨ Key Features
 
-- 🔒 **Decentralization and Privacy:** Your confidential data never passes through central servers. The vault is encrypted entirely on your device.
-- 🛡️ **Envelope Encryption (AES-256-GCM & Argon2id):** Your credentials are protected by a Data Encryption Key (DEK), which is itself protected by a Key Encryption Key (KEK) derived from your master password using Argon2id.
-- 🔄 **Multiple Storage Providers:**
-  - **Local:** Save directly to your computer's file system (Desktop version).
-  - **Git:** Automated sync through GitHub repositories (Desktop version).
-  - **Google Drive:** Secure integration using the `appDataFolder` space (Web version).
-- 🔍 **Security Audit:** An integrated vault analysis module identifies:
-  - Breached passwords (checked securely through the _Have I Been Pwned_ API using _k-anonymity_).
-  - Weak passwords (evaluated with `zxcvbn`).
-  - Reused passwords.
-  - Preventive renewal reminders for passwords older than 90 days.
-- ⚙️ **Customizable Password Generator:** Create strong passwords with granular options, including length and character or symbol inclusion and exclusion.
-- 📁 **Folder Organization:** Organize credentials into customizable folders.
-- ⏱️ **Configurable Autosave:** Set autosave intervals to help ensure your changes are not lost.
+- 🔒 **Privacy and control.** Nexus encrypts your vault locally before sending it to a remote storage provider.
+- 🛡️ **Envelope encryption.** A Data Encryption Key (DEK) encrypts your credentials with AES-256-GCM. Nexus uses Argon2id to derive a Key Encryption Key (KEK) from your master password to protect the DEK.
+- 🔄 **Storage providers**
+  - **Local** — Save the vault directly to your computer (Desktop).
+  - **Git/GitHub** — Sync the vault automatically through a GitHub repository (Desktop).
+  - **SSH/SFTP** — Read and write the vault in a remote folder on a server you control or have permission to use (Desktop).
+  - **Google Drive** — Store the vault in the private `appDataFolder` space (Web).
+- 🔍 **Security audit**
+  - Check for breached passwords through the *Have I Been Pwned* API using *k-anonymity*.
+  - Identify weak passwords with `zxcvbn` and find reused passwords.
+  - Get renewal reminders for passwords older than 90 days.
+- ⚙️ **Password generator.** Choose the length and specify which characters or symbols to include or exclude.
+- 📁 **Folders.** Organize your credentials into custom folders.
+- ⏱️ **Autosave.** Choose how often Nexus saves your changes.
+
+---
+
+## SSH and SFTP on Desktop
+
+Nexus uses SSH to authenticate to a remote server and SFTP to access your encrypted vault. The server can be another computer, a VM, or a hosted server. It needs an SSH server with SFTP enabled and an account with read and write access to the vault folder.
+
+### Connect to a remote folder
+
+1. Select **SSH** in Nexus Desktop. Enter the server hostname or IP address, SSH port (usually `22`), and remote username.
+2. Enter the remote folder path, or leave it blank to browse after connecting. For example, use `/home/alex/vault` on Linux or `/C:/Users/alex/Documents/vault` on Windows OpenSSH.
+3. Choose an authentication method below and select **Connect**.
+4. On the first connection, compare the host key fingerprint with a trusted copy from the server administrator before accepting it. Nexus records accepted host keys in `~/.ssh/known_hosts`. If a key changes unexpectedly, stop and verify the new fingerprint before continuing.
+5. Select the vault folder and save your settings.
+
+### Authentication methods
+
+| Method | What to enter in Nexus |
+| --- | --- |
+| SSH account password | Enter the remote account password. Leave the private key path and passphrase blank. |
+| Private key without a passphrase | Select the local private key file. Leave both password fields blank. |
+| Passphrase-protected private key | Select the local private key file and enter its passphrase. Leave the SSH account password blank. |
+| SSH agent | Load the key into the running agent with `ssh-add`. Leave the private key path, password, and passphrase blank. |
+| Default key files | Leave all authentication fields blank. If the agent does not authenticate, Nexus tries `~/.ssh/id_ed25519` and then `~/.ssh/id_rsa` without a passphrase. |
+
+For key authentication, authorize the **public key** on the server for the remote account. Keep the **private key** on the client. For example, select `id_ed25519` in Nexus and install the contents of `id_ed25519.pub` on the server. An SSH agent is optional when you select a key file directly.
+
+**Authentication order.** Selecting a private key makes it the only method Nexus tries. If the key fails, Nexus stops. With no key selected, an explicitly entered SSH password takes priority. When both fields are blank, Nexus tries the SSH agent, the default key files, and finally a saved SSH password.
+
+**Automatic reconnection.** After a successful connection, Nexus can save the SSH password or key passphrase in the operating system’s credential manager. When reconnecting with a protected key, keep the same private key path and leave the passphrase blank to use the saved value. SSH credentials grant access to the remote folder. Your Nexus master password unlocks the vault.
 
 ---
 
 ## 🛠️ Technologies
 
-The project is built with a modern, high-performance technology stack:
-
-- **Frontend:** [React](https://react.dev/) (v19) + [TypeScript](https://www.typescriptlang.org/)
-- **Styling:** [Tailwind CSS](https://tailwindcss.com/) (v4)
-- **Desktop wrapper:** [Tauri](https://tauri.app/) (v2) for native cross-platform packages (Windows, Linux, macOS).
-- **Cryptography & Web Workers:** Isolated background execution through [Comlink](https://github.com/GoogleChromeLabs/comlink), `hash-wasm` (Argon2id), and the native `Web Crypto API` (AES-256-GCM).
-- **Icons & animations:** [Lucide React](https://lucide.dev/) and Motion.
+- **Frontend** — [React](https://react.dev/) 19 and [TypeScript](https://www.typescriptlang.org/)
+- **Styling** — [Tailwind CSS](https://tailwindcss.com/) 4
+- **Desktop** — [Tauri](https://tauri.app/) 2 and Rust for Windows, Linux, and macOS
+- **SSH and SFTP** — [russh](https://github.com/Eugeny/russh) with the `ring` backend, [russh-sftp](https://docs.rs/russh-sftp/), and [keyring](https://docs.rs/keyring/) for operating system credential storage
+- **Cryptography and Web Workers** — [Comlink](https://github.com/GoogleChromeLabs/comlink), `hash-wasm` (Argon2id), and the Web Crypto API (AES-256-GCM)
+- **Icons and animations** — [Lucide React](https://lucide.dev/) and Motion
 
 ---
 
 ## 🚀 Getting Started
 
-Make sure **Node.js** and **npm** (or pnpm/yarn) are installed. For the desktop version, also install the official [Tauri CLI prerequisites](https://v2.tauri.app/start/prerequisites/).
+Install **Node.js** and **npm** (or pnpm/yarn). For Desktop, install **Rust 1.89 or later** and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform.
 
 ### 1. Clone the repository
 
@@ -75,21 +106,21 @@ cd nexus
 npm install
 ```
 
-### 3. Configure environment variables (optional; Google Drive)
+### 3. Configure Google Drive (optional, Web only)
 
-To use Google Drive integration in the web version, create a `.env` file in the project root and add your Google OAuth client ID:
+Create a `.env` file in the project root and add your Google OAuth client ID.
 
 ```env
 VITE_GOOGLE_CLIENT_ID=your_client_id_here
 ```
 
-### 4. Run in development mode (Web)
+### 4. Run the Web app in development mode
 
 ```bash
 npm run dev
 ```
 
-### 5. Run in development mode (Desktop via Tauri)
+### 5. Run the Desktop app in development mode
 
 ```bash
 npm run tauri dev
@@ -101,28 +132,30 @@ npm run tauri dev
 
 ```text
 ├── public/                # Static assets and tutorial images
+├── src-tauri/             # Rust backend and Tauri configuration
 └── src/
-    ├── components/        # Global components (loading, protected routes)
+    ├── components/        # Shared components and protected routes
     ├── config/            # Local settings management (Tauri Store)
-    ├── desktop/           # Custom title bar for desktop applications
-    ├── hooks/             # Storage providers (Git, Google Drive, Local, SSH) and stores (Zustand)
-    ├── pages/             # Main screens (Home, Dashboard, Manual)
-    │   ├── Dashboard/     # Credential management, audit, generator, and settings
+    ├── desktop/           # Custom desktop title bar
+    ├── hooks/             # Storage providers and Zustand stores
+    ├── pages/             # Main screens
+    │   ├── Dashboard/     # Credentials, audit, generator, and settings
     │   ├── Home/          # Welcome screen and provider selection
-    │   └── Manual/        # Internal documentation based on MDX
+    │   └── Manual/        # In-app documentation based on MDX
     ├── utils/             # Constants, global types, and cryptography Web Worker
     ├── App.tsx            # Main routing
     └── main.tsx           # Application entry point
 ```
 
-Storage provider IDs, adapters, platform availability, and readiness rules are defined in the [provider registry](./src/hooks/providers/registry.ts). Provider-specific connection flows remain under [Home components](./src/pages/Home/components), and each provider needs translated labels in the [locale files](./src/i18n/locales).
+The [provider registry](./src/hooks/providers/registry.ts) defines provider IDs, adapters, platform availability, and readiness rules. Each provider has a connection flow in [Home components](./src/pages/Home/components) and translated labels in the [locale files](./src/i18n/locales).
 
 ---
 
 ## 📌 Important Notes
 
-- **Master password:** Nexus uses a decentralized, _zero-knowledge_ architecture, so **no server stores your master password**. If you lose it, **it cannot be recovered**, and the vault cannot be restored without a valid backup.
-- **Backups:** Use the export feature in settings to periodically create secure backups of your encrypted vault.
+- **Master password.** Nexus does not store your master password on a server. If you forget it, Nexus cannot retrieve it.
+- **Recovery phrase.** If you enabled recovery, you can use your recovery phrase to regain access and set a new master password. Keep it in a safe place.
+- **Backups.** Regularly export encrypted backups of your vault. A recovery phrase alone cannot restore a lost or deleted vault.
 
 ---
 

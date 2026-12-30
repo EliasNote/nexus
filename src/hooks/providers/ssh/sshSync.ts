@@ -16,6 +16,7 @@ export async function initialize (config: SSHConfig, trustedFingerprint?: string
       username: config.username,
       caminho: config.path,
       password: config.password?.trim() || null,
+      keyPassphrase: config.keyPassphrase || null,
       privateKeyPath: config.privateKeyPath?.trim() || null,
       trustedFingerprint: trustedFingerprint ?? null,
     });
@@ -54,10 +55,19 @@ export async function getSshHomeDir(): Promise<string | null> {
   }
 }
 
+async function resolveVaultFilename(): Promise<string | null> {
+  for (const filename of ["vault.json", "nexus-vault.json"]) {
+    if (await invoke<boolean>("ssh_file_exists", { filename })) return filename;
+  }
+  return null;
+}
+
 export const sshStorage: VaultStorage = {
   async download (): Promise<EncryptedVault> {
     try {
-      const result = await invoke("ssh_read_file", { filename: "vault.json" });
+      const filename = await resolveVaultFilename();
+      if (!filename) throw new Error("Nenhum cofre foi encontrado na pasta SSH configurada.");
+      const result = await invoke("ssh_read_file", { filename });
       logger.info("SSH download result:", result);
       return JSON.parse(result as string) as EncryptedVault;
     } catch (error) {
@@ -68,7 +78,8 @@ export const sshStorage: VaultStorage = {
 
   async upload (vault: EncryptedVault): Promise<void> {
     try {
-      await invoke("ssh_write_file", { filename: "vault.json", content: JSON.stringify(vault) });
+      const filename = await resolveVaultFilename() ?? "vault.json";
+      await invoke("ssh_write_file", { filename, content: JSON.stringify(vault) });
       logger.info("SSH upload completed");
     } catch (error) {
       logger.error("Erro no upload SSH", error);
@@ -78,7 +89,7 @@ export const sshStorage: VaultStorage = {
 
   async exists (): Promise<boolean> {
     try {
-      return await invoke("ssh_file_exists", { filename: "vault.json" }) as boolean;
+      return (await resolveVaultFilename()) !== null;
     } catch (error) {
       logger.error("Erro no exists SSH", error);
       throw error;
@@ -87,6 +98,7 @@ export const sshStorage: VaultStorage = {
 
   async delete (filename: string = "vault.json"): Promise<void> {
     try {
+      if (filename === "vault.json") filename = await resolveVaultFilename() ?? filename;
       await invoke("ssh_delete_file", { filename });
       logger.info("SSH file deleted:", filename);
     } catch (error) {

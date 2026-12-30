@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { invoke } from "@tauri-apps/api/core";
 import {
   getSshHomeDir,
   initialize,
@@ -73,6 +74,7 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
   const [username, setUsername] = useState("");
   const [path, setPath] = useState("");
   const [password, setPassword] = useState("");
+  const [keyPassphrase, setKeyPassphrase] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [privateKeyPath, setPrivateKeyPath] = useState("");
   const [connectedInitialPath, setConnectedInitialPath] = useState("/");
@@ -105,9 +107,6 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
         setUsername(settings.config.username ?? "");
         setPath(settings.config.path ?? "");
         setPrivateKeyPath(settings.config.privateKeyPath ?? "");
-        if (settings.config.password) {
-          setPassword(settings.config.password);
-        }
       }
     };
     void loadSavedConfig();
@@ -191,12 +190,15 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
       username: trimmedUser,
       path: initialPath,
       password: password || undefined,
+      keyPassphrase: keyPassphrase || undefined,
       privateKeyPath: privateKeyPath.trim() || undefined,
     };
 
     try {
       setStep("loading");
       await initialize(config, trustedFingerprint);
+      if (password) await invoke("save_ssh_secret", { host: trimmedHost, port: trimmedPort, username: trimmedUser, kind: "password", secret: password });
+      if (keyPassphrase) await invoke("save_ssh_secret", { host: trimmedHost, port: trimmedPort, username: trimmedUser, kind: "key-passphrase", secret: keyPassphrase });
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err ?? "");
       if (detail.startsWith("HOST_KEY_UNKNOWN:")) {
@@ -366,6 +368,7 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
       username: username.trim(),
       path: finalPath,
       password: password || undefined,
+      keyPassphrase: keyPassphrase || undefined,
       privateKeyPath: privateKeyPath.trim() || undefined,
     };
 
@@ -375,6 +378,8 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
       }
 
       await saveSettings("ssh", null, finalConfig);
+      if (password) await invoke("save_ssh_secret", { host: finalConfig.host, port: finalConfig.port, username: finalConfig.username, kind: "password", secret: password });
+      if (keyPassphrase) await invoke("save_ssh_secret", { host: finalConfig.host, port: finalConfig.port, username: finalConfig.username, kind: "key-passphrase", secret: keyPassphrase });
       setPath(finalPath);
       setStep("success");
 
@@ -510,12 +515,24 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
                   onChange={(event) => setPort(event.target.value)}
                   type="number"
                   min="1"
-                  defaultValue="22"
                   placeholder="22"
                   aria-label={t("ssh.port")}
                   className="w-full border border-line-strong bg-surface px-3 py-2.5 text-sm text-primary outline-none placeholder:text-faint focus:border-line-focus"
                 />
               </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-[11px] font-medium uppercase tracking-wider text-muted">
+                {isEn ? "Private key passphrase (optional)" : "Frase secreta da chave (opcional)"}
+              </label>
+              <input
+                type="password"
+                value={keyPassphrase}
+                onChange={(event) => setKeyPassphrase(event.target.value)}
+                placeholder={isEn ? "Stored in the system credential manager" : "Salva no gerenciador seguro do sistema"}
+                className="w-full border border-line-strong bg-surface px-3 py-2.5 text-sm text-primary outline-none placeholder:text-faint focus:border-line-focus"
+              />
             </div>
 
             <div className="space-y-1">

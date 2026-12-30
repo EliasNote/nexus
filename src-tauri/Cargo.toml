@@ -6,9 +6,7 @@ authors = ["you"]
 license = "Apache-2.0"
 repository = "https://github.com/EliasNote/nexus"
 edition = "2021"
-rust-version = "1.77.2"
-
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+rust-version = "1.89"
 
 [lib]
 name = "app_lib"
@@ -21,7 +19,7 @@ tauri-build = { version = "2.6.3", features = [] }
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
-ssh2 = "0.9"
+keyring = { version = "3", features = ["windows-native", "linux-native-sync-persistent", "crypto-rust", "apple-native"] }
 tauri = { version = "2.11.3", features = [] }
 tauri-plugin-log = "2"
 tauri-plugin-shell = "2"
@@ -30,3 +28,8 @@ tauri-plugin-dialog = "2"
 tauri-plugin-clipboard-manager = "2.0.0"
 tauri-plugin-store = "2"
 tauri-plugin-persisted-scope = "2"
+
+tokio = { version = "1", features = ["rt", "sync", "time", "io-util", "net"] }
+russh = { version = "0.67.1", default-features = false, features = ["ring", "key-encryption", "key-rsa", "key-ecdsa", "cipher-aes-ctr", "cipher-aes-gcm", "kex-ecdh", "hash-sha1"] }
+russh-sftp = "4.0.0"
+tempfile = "3"
