@@ -12,6 +12,28 @@ env:
   VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
 
 jobs:
+  prepare-release:
+    name: Preparar estado da Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Evitar release vazia marcada como Latest durante o build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+          REPO_NAME: ${{ github.repository }}
+        run: |
+          if gh release view "$TAG_NAME" --repo "$REPO_NAME" >/dev/null 2>&1; then
+            HAS_MANIFEST=$(gh release view "$TAG_NAME" --repo "$REPO_NAME" --json assets --jq '[.assets[].name] | index("latest.json") != null')
+            IS_DRAFT=$(gh release view "$TAG_NAME" --repo "$REPO_NAME" --json isDraft --jq '.isDraft')
+            if [ "$HAS_MANIFEST" != "true" ] && [ "$IS_DRAFT" != "true" ]; then
+              echo "A release $TAG_NAME foi criada sem latest.json antes do fim dos builds. Marcando temporariamente como pre-release até concluir o upload."
+              gh release edit "$TAG_NAME" --repo "$REPO_NAME" --prerelease=true
+            fi
+          fi
+
   test:
     name: Testes e validação
     runs-on: ubuntu-latest
@@ -228,6 +250,7 @@ jobs:
     name: Publicar GitHub Release
     runs-on: ubuntu-latest
     needs:
+      - prepare-release
       - test
       - windows-build
       - ubuntu-build
@@ -267,7 +290,8 @@ jobs:
             gh release create "$TAG_NAME" \
               --repo "$REPO_NAME" \
               --title "$TAG_NAME" \
-              --generate-notes
+              --generate-notes \
+              --draft
           fi
 
           gh release upload "$TAG_NAME" "${INSTALLERS[@]}" \
@@ -289,9 +313,16 @@ jobs:
               release-assets \
               release-info.json \
               release-assets/latest.json \
-              "${TAG_NAME#v}"
+              "${TAG_NAME#v}" \
+              "$TAG_NAME"
 
             gh release upload "$TAG_NAME" release-assets/latest.json \
               --repo "$REPO_NAME" \
               --clobber
           fi
+
+          gh release edit "$TAG_NAME" \
+            --repo "$REPO_NAME" \
+            --draft=false \
+            --prerelease=false \
+            --latest

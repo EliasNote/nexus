@@ -150,6 +150,30 @@ describe("Auto-updater & latest.json manifest", () => {
     expect(manifest.platforms["linux-x86_64-rpm"].signature).toBe("SIG_RPM");
   });
 
+  it("normalizes temporary untagged draft URLs in latest.json to the final tag URL", () => {
+    const manifest = buildLatestManifest({
+      version: "0.3.0",
+      tagName: "v0.3.0",
+      releaseInfo: {
+        body: "Draft release",
+        publishedAt: "",
+        assets: [
+          {
+            name: "nexus_0.3.0_x64-setup.exe",
+            url: "https://github.com/EliasNote/nexus/releases/download/untagged-9f8e7d6c5b/nexus_0.3.0_x64-setup.exe",
+          },
+        ],
+      },
+      signatures: {
+        "nexus_0.3.0_x64-setup.exe": "SIG_NSIS",
+      },
+    });
+
+    expect(manifest.platforms["windows-x86_64-nsis"].url).toBe(
+      "https://github.com/EliasNote/nexus/releases/download/v0.3.0/nexus_0.3.0_x64-setup.exe",
+    );
+  });
+
   it("shows confirmation modal on startup when a new release is available and installs on confirm", async () => {
     const user = userEvent.setup();
     const fakeUpdate = createFakeUpdate();
@@ -197,6 +221,39 @@ describe("Auto-updater & latest.json manifest", () => {
 
     expect(
       await screen.findByText("Você já está na versão mais recente."),
+    ).toBeInTheDocument();
+  });
+
+  it("treats missing remote latest.json (release still building) as up-to-date instead of error", async () => {
+    const user = userEvent.setup();
+    tauriMocks.check.mockRejectedValueOnce(
+      new Error("Could not fetch a valid release JSON from the remote"),
+    );
+
+    render(<Config />);
+
+    await user.click(screen.getByRole("button", { name: "VERIFICAR ATUALIZAÇÕES" }));
+
+    expect(
+      await screen.findByText("Você já está na versão mais recente."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Não foi possível verificar atualizações agora."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("still shows connection error on manual check when network actually fails", async () => {
+    const user = userEvent.setup();
+    tauriMocks.check.mockRejectedValueOnce(
+      new Error("error sending request for url (https://github.com/...)"),
+    );
+
+    render(<Config />);
+
+    await user.click(screen.getByRole("button", { name: "VERIFICAR ATUALIZAÇÕES" }));
+
+    expect(
+      await screen.findByText("Não foi possível verificar atualizações agora."),
     ).toBeInTheDocument();
   });
 });

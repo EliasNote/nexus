@@ -50,6 +50,15 @@ const BUSY_STATUSES: ReadonlySet<UpdaterStatus> = new Set([
   "installing",
 ]);
 
+function isNoPublishedUpdateError(message: string): boolean {
+  const normalized = message.toLowerCase();
+  return (
+    normalized.includes("could not fetch a valid release json from the remote") ||
+    normalized.includes("was not found in the response `platforms` object") ||
+    normalized.includes("were found in the response `platforms` object")
+  );
+}
+
 export const useUpdaterStore = create<UpdaterState>((set, get) => ({
   status: "idle",
   currentVersion: null,
@@ -127,6 +136,19 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
       return null;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err ?? "");
+      if (isNoPublishedUpdateError(message)) {
+        logger.debug(
+          "Nenhum manifesto latest.json publicado ou compatível disponível no momento",
+          err,
+        );
+        set({
+          status: get().availableUpdate ? "available" : silent ? "idle" : "up-to-date",
+          error: null,
+          errorSource: null,
+        });
+        return null;
+      }
+
       if (silent) {
         logger.debug("Verificação silenciosa de atualização ignorada", err);
         set({
