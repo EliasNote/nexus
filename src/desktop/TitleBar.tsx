@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle, ArrowUpCircle, CheckCircle2, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useUpdaterStore } from "@/hooks/useAppUpdater";
 import { useCloudStore } from "@/hooks/useCloudStore";
 import { NexusLogo } from "@/components/NexusLogo";
 import { useSaveNow } from "@/hooks/useSave";
@@ -15,6 +16,13 @@ export function TitleBar() {
 
   const isPendingSync = useCloudStore((state) => state.isPendingSync);
   const hasVault = useCloudStore((state) => state.vault !== null);
+  const availableUpdate = useUpdaterStore((state) => state.availableUpdate);
+  const updaterStatus = useUpdaterStore((state) => state.status);
+  const openUpdateModal = useUpdaterStore((state) => state.openModal);
+  const isUpdatingInBackground =
+    updaterStatus === "downloading" ||
+    updaterStatus === "syncing" ||
+    updaterStatus === "installing";
 
   const saveNow = useSaveNow();
   const { disconnect } = useStorageSync();
@@ -181,7 +189,24 @@ export function TitleBar() {
           )}
         </div>
 
-        <div className="flex h-full">
+        <div className="flex h-full items-center">
+          {availableUpdate && (
+            <button
+              type="button"
+              onClick={openUpdateModal}
+              title={t("updater.titleBarTooltip", { version: availableUpdate.version })}
+              aria-label={t("updater.titleBarTooltip", { version: availableUpdate.version })}
+              className="mr-1.5 flex h-5 cursor-pointer items-center gap-1 border border-brand/40 bg-brand/15 px-2 text-[11px] font-bold leading-none text-brand transition-colors hover:border-brand hover:bg-brand hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand"
+            >
+              {isUpdatingInBackground ? (
+                <RefreshCw size={11} className="shrink-0 animate-spin" />
+              ) : (
+                <ArrowUpCircle size={12} className="shrink-0" />
+              )}
+              <span>v{availableUpdate.version}</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => appWindow.minimize()}

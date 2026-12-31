@@ -276,6 +276,9 @@
   "updater": {
     "newVersionTitle": "New version available",
     "newVersionDescription": "Nexus v{{version}} is ready to install. Would you like to update now?",
+    "toastDescription": "Version v{{version}} is ready to install.",
+    "viewDetails": "Details",
+    "titleBarTooltip": "Update v{{version}} available — click for details",
     "releaseNotes": "What's new",
     "downloading": "Downloading update...",
     "savingBeforeRestart": "Saving pending changes...",

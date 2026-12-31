@@ -275,6 +275,9 @@
   "updater": {
     "newVersionTitle": "Nova versão disponível",
     "newVersionDescription": "A versão v{{version}} do Nexus está pronta para ser instalada. Deseja atualizar agora?",
+    "toastDescription": "A versão v{{version}} está pronta para instalar.",
+    "viewDetails": "Detalhes",
+    "titleBarTooltip": "Atualização v{{version}} disponível — clique para ver detalhes",
     "releaseNotes": "Novidades desta versão",
     "downloading": "Baixando atualização...",
     "savingBeforeRestart": "Salvando alterações pendentes...",
