@@ -30,9 +30,8 @@ const Sidebar = ({
   const { disconnect } = useStorageSync();
   const [newDirectory, setNewDirectory] = useState("");
   const [isAddDirectory, setIsAddDirectory] = useState(false);
-  const { isPendingSync, setIsPendingSync, isSaving } = useCloudStore(
-    (state) => state,
-  );
+  const isPendingSync = useCloudStore((state) => state.isPendingSync);
+  const isSaving = useCloudStore((state) => state.isSaving);
   const [isLogoutPending, setIsLogoutPending] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncSuccess, setSyncSuccess] = useState(false);

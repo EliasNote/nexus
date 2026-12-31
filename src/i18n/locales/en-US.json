@@ -280,7 +280,9 @@
   "window": {
     "minimize": "Minimize",
     "maximize": "Maximize",
-    "close": "Close"
+    "restore": "Restore",
+    "close": "Close",
+    "saveError": "Could not save before closing. Try again or exit without saving."
   },
   "startup": {
     "configMissing": "Missing configuration",
