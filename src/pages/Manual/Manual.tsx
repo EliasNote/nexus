@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { getHeadings } from "@/utils/utils";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { NexusLogo } from "@/components/NexusLogo";
 import ManualContentEn from "./manual.en.mdx";
 import manualEnglishRaw from "./manual.en.mdx?raw";
 import ManualContentPt from "./manual.mdx";
@@ -68,7 +69,7 @@ const Manual = () => {
           <ArrowLeft size={24} />
         </motion.button>
         <button className="flex items-center gap-[10px] justify-center h-fit cursor-pointer" onClick={() => navigate(dashboardRoute)}>
-          <img src="/logo.svg" alt="Logo" className="nexus-logo w-[40px]" />
+          <NexusLogo className="w-[40px] shrink-0 text-primary" />
           <h1 className="text-primary font-bold text-[22px]">Nexus</h1>
         </button>
       </div>

@@ -256,10 +256,6 @@ body { margin: 0; background: var(--canvas); color: var(--text-primary); }
     opacity: 1;
 }
 
-:root[data-theme="light"] .nexus-home .nexus-logo {
-    filter: brightness(0);
-}
-
 :root[data-theme="light"] .nexus-home .home-modal-backdrop {
     background-color: var(--canvas);
 }
@@ -363,18 +359,9 @@ body { margin: 0; background: var(--canvas); color: var(--text-primary); }
     box-shadow: 0 0 0 3px #e5c7c9;
 }
 
-/* Only recolor the existing white artwork; preserve its size and placement. */
-:root[data-theme="light"] .nexus-logo {
-    filter: brightness(0) opacity(0.85);
-}
-
 :root[data-theme="light"] .nexus-brand-panel {
     background-color: #2563eb;
     --text-primary: #ffffff;
-}
-
-:root[data-theme="light"] .nexus-brand-panel .nexus-logo {
-    filter: none;
 }
 
 :root[data-theme="light"] .nexus-sidebar {
@@ -396,10 +383,6 @@ body { margin: 0; background: var(--canvas); color: var(--text-primary); }
     --line: #ffffff;
     --line-strong: #93c5fd;
     --line-focus: #93c5fd;
-}
-
-:root[data-theme="light"] .nexus-sidebar .nexus-logo {
-    filter: none;
 }
 
 :root[data-theme="light"] .nexus-sidebar-menu {

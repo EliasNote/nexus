@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useCloudStore } from "@/hooks/useCloudStore";
+import { NexusLogo } from "@/components/NexusLogo";
 import { useSaveNow } from "@/hooks/useSave";
 import { useStorageSync } from "@/hooks/useStorageSync";
 import { logger } from "@/utils/logger";
@@ -163,10 +164,9 @@ export function TitleBar() {
             isFocused ? "opacity-100" : "opacity-60"
           }`}
         >
-          <img
-            src="/logo.svg"
-            className="nexus-logo pointer-events-none h-4 w-4"
-            alt=""
+          <NexusLogo
+            strokeWidth={28}
+            className="pointer-events-none h-4 w-4 shrink-0 text-primary"
           />
 
           <span className="pointer-events-none text-xs font-medium leading-none text-primary">

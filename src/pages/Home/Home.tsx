@@ -24,6 +24,7 @@ import { logger } from "@/utils/logger";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
 import { LanguageSelect } from "@/components/LanguageSelect";
+import { NexusLogo } from "@/components/NexusLogo";
 import { initialize } from "@/hooks/providers/ssh/sshSync";
 import { copyToClipboard } from "@/utils/utils";
 import NexusLetterBinaryBg from "./components/NexusLetterBinaryBg";
@@ -385,11 +386,7 @@ export const Home = () => {
           <Step key="step0" direction={direction}>
             <div className="flex flex-col items-center justify-center gap-[20px]">
               <div className="flex flex-row items-center justify-center gap-[10px] text-[64px]">
-                <img
-                  src="/logo.svg"
-                  alt="Logo"
-                  className="nexus-logo w-[124px]"
-                />
+                <NexusLogo className="w-[124px] shrink-0 text-primary" />
                 <h1 className="font-medium">Nexus</h1>
               </div>
               <div className="flex gap-3">
