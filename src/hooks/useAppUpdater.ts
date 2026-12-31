@@ -28,6 +28,7 @@ interface UpdaterState {
   currentVersion: string | null;
   availableUpdate: Update | null;
   isModalOpen: boolean;
+  isToastOpen: boolean;
   downloadedBytes: number;
   totalBytes: number | null;
   error: string | null;
@@ -39,6 +40,7 @@ interface UpdaterState {
   installUpdate: (beforeInstall?: () => Promise<void>) => Promise<void>;
   openModal: () => void;
   dismissModal: () => void;
+  dismissToast: () => void;
   openReleasesPage: () => Promise<void>;
   resetUpdaterState: () => void;
 }
@@ -64,6 +66,7 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
   currentVersion: null,
   availableUpdate: null,
   isModalOpen: false,
+  isToastOpen: false,
   downloadedBytes: 0,
   totalBytes: null,
   error: null,
@@ -82,7 +85,7 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
 
   checkForUpdates: async (options?: CheckForUpdatesOptions) => {
     const silent = options?.silent ?? false;
-    const openModalIfAvailable = options?.openModalIfAvailable ?? true;
+    const openModalIfAvailable = options?.openModalIfAvailable ?? !silent;
 
     if (!isTauri()) return null;
 
@@ -111,6 +114,7 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
 
       if (update) {
         logger.info(`Nova versão disponível: v${update.version} (atual: v${update.currentVersion})`);
+        const shouldOpenModal = openModalIfAvailable || get().isModalOpen;
         set({
           availableUpdate: update,
           currentVersion: update.currentVersion || get().currentVersion,
@@ -119,7 +123,8 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
           totalBytes: null,
           error: null,
           errorSource: null,
-          isModalOpen: openModalIfAvailable ? true : get().isModalOpen,
+          isModalOpen: shouldOpenModal,
+          isToastOpen: !shouldOpenModal,
         });
         return update;
       }
@@ -127,6 +132,8 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
       logger.debug("Aplicativo já está na versão mais recente");
       set({
         availableUpdate: null,
+        isModalOpen: false,
+        isToastOpen: false,
         status: silent ? "idle" : "up-to-date",
         downloadedBytes: 0,
         totalBytes: null,
@@ -181,13 +188,16 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
       return;
     }
 
+    const useModal = get().isModalOpen;
+
     set({
       status: "downloading",
       downloadedBytes: 0,
       totalBytes: null,
       error: null,
       errorSource: null,
-      isModalOpen: true,
+      isModalOpen: useModal,
+      isToastOpen: !useModal,
     });
 
     try {
@@ -220,6 +230,8 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
         status: "error",
         error: message,
         errorSource: "install",
+        isModalOpen: true,
+        isToastOpen: false,
       });
     }
   },
@@ -229,6 +241,7 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
     if (!state.availableUpdate) return;
     set({
       isModalOpen: true,
+      isToastOpen: false,
       ...(state.errorSource === "install"
         ? { status: "available", error: null, errorSource: null }
         : {}),
@@ -246,6 +259,14 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
         ? { status: "available", error: null, errorSource: null }
         : {}),
     });
+  },
+
+  dismissToast: () => {
+    const status = get().status;
+    if (status === "downloading" || status === "syncing" || status === "installing") {
+      return;
+    }
+    set({ isToastOpen: false });
   },
 
   openReleasesPage: async () => {
@@ -266,6 +287,7 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
       currentVersion: null,
       availableUpdate: null,
       isModalOpen: false,
+      isToastOpen: false,
       downloadedBytes: 0,
       totalBytes: null,
       error: null,

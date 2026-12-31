@@ -29,6 +29,17 @@ const tauriMocks = vi.hoisted(() => {
     shellOpen: vi.fn(async () => {}),
     saveNow: vi.fn(async () => {}),
     disconnect: vi.fn(async () => {}),
+    appWindow: {
+      isMaximized: vi.fn(async () => false),
+      isFocused: vi.fn(async () => true),
+      onResized: vi.fn(async () => () => {}),
+      onFocusChanged: vi.fn(async () => () => {}),
+      onCloseRequested: vi.fn(async () => () => {}),
+      minimize: vi.fn(async () => {}),
+      toggleMaximize: vi.fn(async () => {}),
+      destroy: vi.fn(async () => {}),
+      close: vi.fn(async () => {}),
+    },
   };
 });
 
@@ -38,6 +49,10 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 vi.mock("@tauri-apps/api/app", () => ({
   getVersion: tauriMocks.getVersion,
+}));
+
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => tauriMocks.appWindow,
 }));
 
 vi.mock("@tauri-apps/plugin-updater", () => ({
@@ -66,6 +81,7 @@ vi.mock("@/hooks/useStorageSync", () => ({
 
 import { useUpdaterStore } from "@/hooks/useAppUpdater";
 import { UpdateModal } from "@/desktop/UpdateModal";
+import { TitleBar } from "@/desktop/TitleBar";
 import { Config } from "@/pages/Dashboard/components/Config/Config";
 // @ts-expect-error Script ESM de build sem declaração .d.ts dedicada
 import { buildLatestManifest } from "../../scripts/generate-latest-json.mjs";
@@ -174,18 +190,16 @@ describe("Auto-updater & latest.json manifest", () => {
     );
   });
 
-  it("shows confirmation modal on startup when a new release is available and installs on confirm", async () => {
+  it("shows non-invasive corner toast on startup without blocking modal and installs on confirm", async () => {
     const user = userEvent.setup();
     const fakeUpdate = createFakeUpdate();
     tauriMocks.check.mockResolvedValueOnce(fakeUpdate);
 
     render(<UpdateModal />);
 
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByText("Nova versão disponível")).toBeInTheDocument();
-    expect(screen.getByText("v0.2.0")).toBeInTheDocument();
-    expect(screen.getByText("v0.3.0")).toBeInTheDocument();
-    expect(screen.getByText(/Suporte a atualização automática/)).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("A versão v0.3.0 está pronta para instalar.")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Atualizar agora" }));
 
@@ -197,6 +211,37 @@ describe("Auto-updater & latest.json manifest", () => {
     });
   });
 
+  it("keeps subtle TitleBar pill after dismissing toast and opens details modal on click", async () => {
+    const user = userEvent.setup();
+    const fakeUpdate = createFakeUpdate();
+    tauriMocks.check.mockResolvedValueOnce(fakeUpdate);
+
+    render(
+      <>
+        <TitleBar />
+        <UpdateModal />
+      </>,
+    );
+
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Dispensar" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    });
+
+    const pillButton = screen.getByRole("button", {
+      name: /Atualização v0\.3\.0 disponível/,
+    });
+    expect(pillButton).toBeInTheDocument();
+
+    await user.click(pillButton);
+
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText(/Suporte a atualização automática/)).toBeInTheDocument();
+  });
+
   it("ignores network errors silently during startup check", async () => {
     tauriMocks.check.mockRejectedValueOnce(new Error("Network offline"));
 
@@ -205,6 +250,7 @@ describe("Auto-updater & latest.json manifest", () => {
     await waitFor(() => {
       expect(tauriMocks.check).toHaveBeenCalledTimes(1);
     });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(useUpdaterStore.getState().status).toBe("idle");
   });
