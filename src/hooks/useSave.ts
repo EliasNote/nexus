@@ -23,7 +23,7 @@ export const useAutoSave = () => {
       const state = useCloudStore.getState();
       const currentVault = state.vault;
 
-      if (!state.isPendingSync || !currentVault) return;
+      if (!state.isPendingSync || !currentVault || state.isSaving) return;
 
       try {
         setIsSaving(true);
@@ -31,7 +31,7 @@ export const useAutoSave = () => {
         const vault = await getCryptoService().encryptVault(currentVault, state.encryptedVault?.key_slots ?? []);
         await uploadRef.current(vault);
 
-        setIsPendingSync(false);
+        if (useCloudStore.getState().vault === currentVault) setIsPendingSync(false);
       } catch (error) {
         logger.error("Falha ao salvar automaticamente", error);
       } finally {
@@ -69,9 +69,7 @@ export const useSaveNow = () => {
     const state = useCloudStore.getState();
     const currentVault = state.vault;
 
-    if (!state.isPendingSync || !currentVault) {
-      return;
-    }
+    if (!state.isPendingSync || !currentVault || state.isSaving) return;
 
     try {
       setIsSaving(true);
@@ -79,7 +77,7 @@ export const useSaveNow = () => {
       const encryptedVault = await getCryptoService().encryptVault(currentVault, state.encryptedVault?.key_slots ?? []);
       await uploadRef.current(encryptedVault);
 
-      setIsPendingSync(false);
+      if (useCloudStore.getState().vault === currentVault) setIsPendingSync(false);
     } catch (error) {
       logger.error("Falha ao salvar o cofre", error);
 

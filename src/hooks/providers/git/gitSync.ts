@@ -139,12 +139,14 @@ export async function gitCommitAll(
   directory: string,
   message = "Sync Nexus",
 ): Promise<GitSyncResult> {
-  await runGit(directory, ["add", "nexus-vault"]);
+  await runGit(directory, ["add", "nexus-vault.json"]);
 
-  const status = await runGit(
-    directory,
-    ["status", "--porcelain"],
-  );
+  const status = await runGit(directory, [
+    "status",
+    "--porcelain",
+    "--",
+    "nexus-vault.json",
+  ]);
 
   if (!status.trim()) {
     return {
@@ -157,6 +159,8 @@ export async function gitCommitAll(
     "commit",
     "-m",
     message,
+    "--",
+    "nexus-vault.json",
   ]);
 
   return {

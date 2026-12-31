@@ -36,7 +36,6 @@ const Sidebar = ({
   const [isLogoutPending, setIsLogoutPending] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncSuccess, setSyncSuccess] = useState(false);
-  const { saveVault } = useVaultActions();
   const saveNow = useSaveNow();
 
   const iconsSize = 20;
@@ -76,8 +75,7 @@ const Sidebar = ({
 
     try {
       if (isPendingSync) {
-        await saveVault();
-        setIsPendingSync(false);
+        await saveNow()
         setSyncSuccess(true);
 
         await new Promise((resolve) => setTimeout(resolve, 800));
@@ -91,7 +89,6 @@ const Sidebar = ({
   };
 
   const handleLogoutWithoutSync = () => {
-    setIsPendingSync(false);
     disconnect();
   };
 

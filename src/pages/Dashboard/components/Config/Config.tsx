@@ -84,6 +84,7 @@ export const Config = () => {
       setVault(decryptedVault);
       setSummaryVault(await getCryptoService().getInitialData(decryptedVault));
       await upload(tempEncryptedVault!);
+      setIsPendingSync(false)
       setEncryptedVault(tempEncryptedVault!);
 
       logger.info("Vault importado com sucesso");

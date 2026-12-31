@@ -6,7 +6,6 @@ import type {
   VaultSummarizedData,
 } from "@/utils/vault";
 import { getCryptoService, useCloudStore } from "./useCloudStore";
-import { useStorageSync } from "./useStorageSync";
 import { logger } from "@/utils/logger";
 
 export const useVaultActions = () => {
@@ -15,7 +14,6 @@ export const useVaultActions = () => {
   const summaryVault = useCloudStore(
     (state) => state.summaryVault,
   );
-  const encryptedVault = useCloudStore((state) => state.encryptedVault);
 
   const setSummaryVault = useCloudStore(
     (state) => state.setSummaryVault,
@@ -24,17 +22,6 @@ export const useVaultActions = () => {
   const setIsPendingSync = useCloudStore(
     (state) => state.setIsPendingSync,
   );
-
-  const { upload } = useStorageSync();
-
-  const saveVault = async () => {
-    if (!vault) {
-      return;
-    }
-
-    await upload(await getCryptoService().encryptVault(vault, encryptedVault?.key_slots ?? []));
-    setIsPendingSync(false);
-  };
 
   const updateSummaryCredential = (updatedSummary: CredentialSummary) => {
     if (!summaryVault) return;
@@ -234,7 +221,6 @@ export const useVaultActions = () => {
     createDirectory,
     renameDirectory,
     deleteDirectory,
-    saveVault,
     updateSummaryCredential,
     buildSummaryCredential,
   };
