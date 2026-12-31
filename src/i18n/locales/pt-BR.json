@@ -103,7 +103,7 @@
     "hostKeyContinue": "Conectar a este servidor",
     "username": "Usuário",
     "password": "Senha",
-    "path": "/home/usuario/repositorio.git",
+    "path": "/home/usuario/.nexus",
     "privateKeyPath": "/home/usuario/.ssh/id_rsa",
     "notRepository": "Essa pasta ainda não é um repositório Git. Crie um repositório no GitHub e cole o link abaixo.",
     "repositoryUrl": "https://github.com/usuario/repositorio.git",
@@ -116,6 +116,7 @@
     "success": "Conexão bem-sucedida.",
     "reconnectFailedTitle": "Falha na reconexão SSH",
     "reconnectFailed": "Não foi possível reconectar ao servidor SSH. Verifique sua conexão e preencha os dados novamente se desejar.",
+    "hostKeyChangedReconnect": "A chave SSH do servidor mudou e a conexão automática foi bloqueada por segurança. Clique em SSH para verificar a nova fingerprint.",
     "reconnectingTitle": "Reconectando automaticamente via SSH...",
     "reconnectingHint": "Aguarde enquanto restauramos sua conexão segura.",
     "configHint": "Preencha os dados do servidor SSH. Após conectar, você poderá navegar e escolher a pasta do cofre.",
@@ -268,7 +269,30 @@
     "finish": "Concluir",
     "delete": "DELETAR",
     "vaultPasswordRequired": "Digite a senha do cofre",
-    "incorrectPassword": "Senha incorreta"
+    "incorrectPassword": "Senha incorreta",
+    "updates": "ATUALIZAÇÕES"
+  },
+  "updater": {
+    "newVersionTitle": "Nova versão disponível",
+    "newVersionDescription": "A versão v{{version}} do Nexus está pronta para ser instalada. Deseja atualizar agora?",
+    "releaseNotes": "Novidades desta versão",
+    "downloading": "Baixando atualização...",
+    "savingBeforeRestart": "Salvando alterações pendentes...",
+    "installing": "Instalando e reiniciando...",
+    "progressLabel": "Progresso da atualização",
+    "installError": "Não foi possível instalar a atualização automaticamente.",
+    "downloadFromGithub": "Baixar manualmente no GitHub",
+    "later": "Mais tarde",
+    "updateNow": "Atualizar agora",
+    "tryAgain": "Tentar novamente",
+    "currentVersion": "Versão instalada: v{{version}}",
+    "checkForUpdates": "VERIFICAR ATUALIZAÇÕES",
+    "checking": "Verificando atualizações...",
+    "upToDate": "Você já está na versão mais recente.",
+    "checkHint": "Consulte o GitHub Releases para buscar novas versões do Nexus.",
+    "updateAvailableStatus": "Nova versão v{{version}} disponível!",
+    "updateToVersion": "ATUALIZAR PARA v{{version}}",
+    "checkError": "Não foi possível verificar atualizações agora."
   },
   "directory": {
     "delete": "DELETAR",
@@ -278,7 +302,9 @@
   "window": {
     "minimize": "Minimizar",
     "maximize": "Maximizar",
-    "close": "Fechar"
+    "restore": "Restaurar",
+    "close": "Fechar",
+    "saveError": "Não foi possível salvar antes de fechar. Tente novamente ou saia sem salvar."
   },
   "startup": {
     "configMissing": "Configuração ausente",

@@ -24,6 +24,7 @@ import { logger } from "@/utils/logger";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
 import { LanguageSelect } from "@/components/LanguageSelect";
+import { NexusLogo } from "@/components/NexusLogo";
 import { initialize } from "@/hooks/providers/ssh/sshSync";
 import { copyToClipboard } from "@/utils/utils";
 import NexusLetterBinaryBg from "./components/NexusLetterBinaryBg";
@@ -99,7 +100,7 @@ export const Home = () => {
       logger.debug("Configuracoes carregadas");
     };
     if (isDesktop) init();
-  }, [setActiveProvider, setVaultPath]);
+  }, [isDesktop, setActiveProvider, setVaultPath]);
 
   useEffect(() => {
     if (currentStep !== 1 || !isDesktop) return;
@@ -126,7 +127,12 @@ export const Home = () => {
         } catch (e) {
           if (!mounted) return;
           logger.error("Falha ao auto-conectar SSH", e);
-          setSshConnectError(t("ssh.reconnectFailed"));
+          const detail = e instanceof Error ? e.message : String(e ?? "");
+          setSshConnectError(
+            detail.startsWith("HOST_KEY_CHANGED:")
+              ? t("ssh.hostKeyChangedReconnect")
+              : t("ssh.reconnectFailed"),
+          );
           setSshConnectStatus("error");
         }
       }
@@ -135,15 +141,7 @@ export const Home = () => {
     connect();
 
     return () => { mounted = false; };
-  }, [currentStep, isDesktop, activeProvider, t]);
-
-  // Limpa erro SSH quando conecta com sucesso (via SshSteps manual)
-  useEffect(() => {
-    if (activeProvider === "ssh") {
-      setSshConnectError(null);
-      setSshConnectStatus("idle");
-    }
-  }, [activeProvider]);
+  }, [currentStep, isDesktop, activeProvider, setActiveProvider, t]);
 
   useEffect(() => {
     if (currentStep !== 2 || !activeProvider) {
@@ -357,7 +355,7 @@ export const Home = () => {
     navigate(dashboardRoute);
   };
 
-  const isSshConnecting = sshConnectStatus === "connecting";
+  const isSshConnecting = sshConnectStatus === "connecting" && activeProvider !== "ssh";
 
   const canContinue = !isSshConnecting && activeProvider
     ? STORAGE_PROVIDERS[activeProvider].canContinue({
@@ -388,11 +386,7 @@ export const Home = () => {
           <Step key="step0" direction={direction}>
             <div className="flex flex-col items-center justify-center gap-[20px]">
               <div className="flex flex-row items-center justify-center gap-[10px] text-[64px]">
-                <img
-                  src="/logo.svg"
-                  alt="Logo"
-                  className="nexus-logo w-[124px]"
-                />
+                <NexusLogo className="w-[124px] shrink-0 text-primary" />
                 <h1 className="font-medium">Nexus</h1>
               </div>
               <div className="flex gap-3">
@@ -421,7 +415,7 @@ export const Home = () => {
                   </div>
                 </div>
               )}
-              {sshConnectError && sshConnectStatus !== "idle" && (
+              {sshConnectError && sshConnectStatus !== "idle" && activeProvider !== "ssh" && (
                 <div className="w-full max-w-[384px] mb-2 p-3 border border-line-strong bg-surface-low text-primary text-sm flex items-start gap-2 animate-slide-down">
                   <AlertCircle className="text-warning" />
                   <div className="flex-1">

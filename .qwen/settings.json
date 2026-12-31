@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(\"%userprofile%\\.cargo\\bin\\cargo.exe\" *)"
+    ]
+  },
+  "$version": 4
+}

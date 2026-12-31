@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, HardDrive, Pencil } from "lucide-react";
+import { ChevronRight, HardDrive, Pencil, Terminal } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { getSshRootPath, isWslUncPath, normalizeSshPath } from "./sshPaths";
 
 export interface BreadcrumbSegment {
   name: string;
@@ -57,24 +58,39 @@ export function SshBreadcrumbs({
     }
   }, [currentPath, isEditing]);
 
+  const rootPath = useMemo(() => getSshRootPath(currentPath), [currentPath]);
+  const isWslPath = useMemo(() => isWslUncPath(currentPath), [currentPath]);
+
   const computedSegments = useMemo<BreadcrumbSegment[]>(() => {
-    const parts = currentPath.split("/").filter(Boolean);
+    const clean = normalizeSshPath(currentPath);
+    if (isWslPath) {
+      const rest = clean.slice(rootPath.length);
+      const parts = rest.split("/").filter(Boolean);
+      return parts.map((part, index) => ({
+        name: part,
+        path: `${rootPath}/${parts.slice(0, index + 1).join("/")}`,
+      }));
+    }
+    const parts = clean.split("/").filter(Boolean);
     return parts.map((part, index) => ({
       name: part,
       path: "/" + parts.slice(0, index + 1).join("/"),
     }));
-  }, [currentPath]);
+  }, [currentPath, isWslPath, rootPath]);
 
   const segments = providedSegments ?? computedSegments;
 
   const commitPath = () => {
     const trimmed = draftPath.trim();
     setIsEditing(false);
-    if (trimmed && trimmed !== currentPath) {
-      onNavigate(trimmed);
-    } else {
-      setDraftPath(currentPath);
+    if (trimmed) {
+      const normalized = normalizeSshPath(trimmed);
+      if (normalized !== currentPath) {
+        onNavigate(normalized);
+        return;
+      }
     }
+    setDraftPath(currentPath);
   };
 
   if (isEditing) {
@@ -123,17 +139,27 @@ export function SshBreadcrumbs({
       >
         <button
           type="button"
-          onClick={() => onNavigate("/")}
+          onClick={() => onNavigate(rootPath)}
           className={`flex shrink-0 cursor-pointer items-center gap-1 px-1.5 py-1 text-xs transition-colors ${
-            currentPath === "/"
+            currentPath === rootPath
               ? "bg-selected font-bold text-primary"
               : "text-muted hover:bg-surface-raised hover:text-primary"
           }`}
-          title="/"
-          aria-label={isEn ? "Root directory" : "Raiz"}
+          title={rootPath}
+          aria-label={
+            isWslPath
+              ? "Linux (WSL)"
+              : isEn
+                ? "Root directory"
+                : "Raiz"
+          }
         >
-          <HardDrive className="h-3.5 w-3.5 text-brand" />
-          <span>/</span>
+          {isWslPath ? (
+            <Terminal className="h-3.5 w-3.5 text-brand" />
+          ) : (
+            <HardDrive className="h-3.5 w-3.5 text-brand" />
+          )}
+          <span>{isWslPath ? "Linux (WSL)" : "/"}</span>
         </button>
 
         {segments.map((segment, index) => {

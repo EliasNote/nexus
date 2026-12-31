@@ -1,9 +1,9 @@
 import { ThemeSelect } from "@/components/ThemeSelect";
 import { getCryptoService, useCloudStore } from "@/hooks/useCloudStore";
 import { AUTO_SAVE_INTERVAL_OPTIONS } from "@/utils/constants";
-import { Check, ChevronDown, Download, Save, Settings, Trash2, Upload } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, ChevronDown, Download, ExternalLink, RefreshCw, Save, Settings, Trash2, Upload } from "lucide-react";
 import { save, open } from "@tauri-apps/plugin-dialog";
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Button } from "../Credential/components/Header/components/Button";
 import type { EncryptedVault, VaultSummarizedData } from "@/utils/vault";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
@@ -18,6 +18,7 @@ import { Step } from "./components/Step";
 import { logger } from "@/utils/logger";
 import { useTranslation } from "react-i18next";
 import { LanguageSelect } from "@/components/LanguageSelect";
+import { useUpdaterStore } from "@/hooks/useAppUpdater";
 import type { TFunction } from "i18next";
 
 function getAutoSaveTitle(
@@ -54,6 +55,22 @@ export const Config = () => {
   const [deleteVaultStep, setDeleteVaultStep] = useState<boolean>(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const isMouseDownOnBackdrop = useRef(false);
+  const isDesktop = isTauri();
+
+  const updaterStatus = useUpdaterStore((state) => state.status);
+  const currentAppVersion = useUpdaterStore((state) => state.currentVersion);
+  const availableUpdate = useUpdaterStore((state) => state.availableUpdate);
+  const updaterErrorSource = useUpdaterStore((state) => state.errorSource);
+  const loadCurrentVersion = useUpdaterStore((state) => state.loadCurrentVersion);
+  const checkForUpdates = useUpdaterStore((state) => state.checkForUpdates);
+  const openUpdateModal = useUpdaterStore((state) => state.openModal);
+  const openReleasesPage = useUpdaterStore((state) => state.openReleasesPage);
+
+  useEffect(() => {
+    if (isDesktop) {
+      void loadCurrentVersion();
+    }
+  }, [isDesktop, loadCurrentVersion]);
 
   const toggleOption = (id: number) => setSelectedOptionId(id);
   const onSave = async () => {
@@ -84,6 +101,7 @@ export const Config = () => {
       setVault(decryptedVault);
       setSummaryVault(await getCryptoService().getInitialData(decryptedVault));
       await upload(tempEncryptedVault!);
+      setIsPendingSync(false)
       setEncryptedVault(tempEncryptedVault!);
 
       logger.info("Vault importado com sucesso");
@@ -214,7 +232,7 @@ export const Config = () => {
   };
 
   return (
-    <section className="flex flex-col items-center w-full p-7 text-primary">
+    <section className="flex flex-col items-center w-full h-full overflow-y-auto p-7 text-primary">
       <div className="flex items-center flex-col max-w-[700px] w-full gap-10">
         <div className="flex gap-1 items-center justify-center mb-[-20px]">
           <Settings size={32} className="text-brand" />
@@ -230,6 +248,85 @@ export const Config = () => {
           <h3 className="font-bold border-l-4 border-brand pl-2">{t("settings.language")}</h3>
           <LanguageSelect />
         </div>
+        {isDesktop && (
+          <div className="w-full flex flex-col gap-3">
+            <h3 className="font-bold border-l-4 border-brand pl-2">{t("settings.updates")}</h3>
+            <div className="flex flex-col gap-3 border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-1">
+                <span className="text-sm font-bold text-primary">
+                  {t("updater.currentVersion", {
+                    version: currentAppVersion ?? "...",
+                  })}
+                </span>
+
+                {availableUpdate ? (
+                  <span className="text-xs font-semibold text-brand">
+                    {t("updater.updateAvailableStatus", {
+                      version: availableUpdate.version,
+                    })}
+                  </span>
+                ) : updaterStatus === "checking" ? (
+                  <span className="text-xs text-muted">{t("updater.checking")}</span>
+                ) : updaterStatus === "up-to-date" ? (
+                  <span className="flex items-center gap-1.5 text-xs text-success">
+                    <CheckCircle2 size={14} className="shrink-0" />
+                    {t("updater.upToDate")}
+                  </span>
+                ) : updaterStatus === "error" && updaterErrorSource === "check" ? (
+                  <div className="flex flex-col gap-1">
+                    <span className="flex items-center gap-1.5 text-xs text-danger">
+                      <AlertCircle size={14} className="shrink-0" />
+                      {t("updater.checkError")}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={openReleasesPage}
+                      className="flex w-fit cursor-pointer items-center gap-1 text-xs font-medium text-secondary underline underline-offset-2 hover:text-primary"
+                    >
+                      <ExternalLink size={12} />
+                      {t("updater.downloadFromGithub")}
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-xs text-muted">{t("updater.checkHint")}</span>
+                )}
+              </div>
+
+              {availableUpdate ? (
+                <button
+                  type="button"
+                  onClick={openUpdateModal}
+                  className="flex shrink-0 cursor-pointer items-center justify-center gap-2 border border-[#5C8FFF] bg-brand px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-brand/90 active:bg-brand/95"
+                >
+                  <Download size={15} />
+                  {t("updater.updateToVersion", {
+                    version: availableUpdate.version,
+                  })}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={updaterStatus === "checking"}
+                  onClick={() =>
+                    void checkForUpdates({
+                      silent: false,
+                      openModalIfAvailable: true,
+                    })
+                  }
+                  className="flex shrink-0 cursor-pointer items-center justify-center gap-2 border border-line-strong bg-surface-raised px-4 py-2.5 text-xs font-bold text-primary transition-colors hover:bg-surface-active disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <RefreshCw
+                    size={15}
+                    className={updaterStatus === "checking" ? "animate-spin" : ""}
+                  />
+                  {updaterStatus === "checking"
+                    ? t("updater.checking")
+                    : t("updater.checkForUpdates")}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         <div className="flex flex-col gap-4 w-full items-center">
           <div className="w-full">
             <div className="relative flex flex-col w-full gap-2">

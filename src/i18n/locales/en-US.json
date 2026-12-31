@@ -103,7 +103,7 @@
     "hostKeyContinue": "Connect to this server",
     "username": "Username",
     "password": "Password",
-    "path": "/home/user/vault.json",
+    "path": "/home/user/.nexus",
     "privateKeyPath": "/home/user/.ssh/id_rsa",
     "notRepository": "This folder is not a Git repository yet. Create a repository on GitHub and paste its link below.",
     "repositoryUrl": "https://github.com/username/repository.git",
@@ -118,6 +118,7 @@
     "optionalHint": "Leave blank to use the system default SSH key.",
     "reconnectFailedTitle": "SSH reconnection failed",
     "reconnectFailed": "Could not reconnect to SSH server. Check your connection and fill in the details again if desired.",
+    "hostKeyChangedReconnect": "The server's SSH host key changed and automatic reconnection was blocked for safety. Click SSH to review the new fingerprint.",
     "reconnectingTitle": "Auto-reconnecting via SSH...",
     "reconnectingHint": "Please wait while we restore your secure connection.",
     "configHint": "Fill in the SSH server details. After connecting, you can browse and choose the vault folder.",
@@ -269,7 +270,30 @@
     "finish": "Finish",
     "delete": "DELETE",
     "vaultPasswordRequired": "Enter the vault password",
-    "incorrectPassword": "Incorrect password"
+    "incorrectPassword": "Incorrect password",
+    "updates": "UPDATES"
+  },
+  "updater": {
+    "newVersionTitle": "New version available",
+    "newVersionDescription": "Nexus v{{version}} is ready to install. Would you like to update now?",
+    "releaseNotes": "What's new",
+    "downloading": "Downloading update...",
+    "savingBeforeRestart": "Saving pending changes...",
+    "installing": "Installing and restarting...",
+    "progressLabel": "Update progress",
+    "installError": "Could not install the update automatically.",
+    "downloadFromGithub": "Download manually from GitHub",
+    "later": "Later",
+    "updateNow": "Update now",
+    "tryAgain": "Try again",
+    "currentVersion": "Installed version: v{{version}}",
+    "checkForUpdates": "CHECK FOR UPDATES",
+    "checking": "Checking for updates...",
+    "upToDate": "You are already on the latest version.",
+    "checkHint": "Check GitHub Releases for new Nexus versions.",
+    "updateAvailableStatus": "New version v{{version}} available!",
+    "updateToVersion": "UPDATE TO v{{version}}",
+    "checkError": "Could not check for updates right now."
   },
   "directory": {
     "delete": "DELETE",
@@ -279,7 +303,9 @@
   "window": {
     "minimize": "Minimize",
     "maximize": "Maximize",
-    "close": "Close"
+    "restore": "Restore",
+    "close": "Close",
+    "saveError": "Could not save before closing. Try again or exit without saving."
   },
   "startup": {
     "configMissing": "Missing configuration",

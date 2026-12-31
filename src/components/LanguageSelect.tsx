@@ -7,7 +7,6 @@ export function LanguageSelect({ setLanguage }: { setLanguage?: (language: strin
 
   return (
     <label className="flex flex-wrap items-center gap-3 text-sm text-primary">
-      <span>{t("language.label")}</span>
       <select
         aria-label={t("language.label")}
         value={language}

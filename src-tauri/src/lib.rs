@@ -1,5 +1,5 @@
 mod commands;
-use commands::ssh::{connect_ssh, disconnect_ssh, ssh_read_file, ssh_write_file, ssh_file_exists, ssh_delete_file, ssh_list_dir, ssh_set_path, ssh_home_dir, save_ssh_secret, delete_ssh_secret};
+use commands::ssh::{connect_ssh, disconnect_ssh, ssh_read_file, ssh_write_file, ssh_file_exists, ssh_delete_file, ssh_list_dir, ssh_set_path, ssh_home_dir, ssh_wsl_distros, ssh_create_dir, ssh_rename_entry, ssh_delete_entry, save_ssh_secret, delete_ssh_secret};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 
@@ -35,10 +35,21 @@ pub fn run() {
             disconnect_ssh,
             ssh_list_dir,
             ssh_set_path,
-            ssh_home_dir
+            ssh_home_dir,
+            ssh_wsl_distros,
+            ssh_create_dir,
+            ssh_rename_entry,
+            ssh_delete_entry
         ])
         .manage(commands::ssh::SshState::default())
         .setup(|app| {
+            #[cfg(desktop)]
+            {
+                app.handle().plugin(tauri_plugin_process::init())?;
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
+
             if cfg!(debug_assertions) {
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()

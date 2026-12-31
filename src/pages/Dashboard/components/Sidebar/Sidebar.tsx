@@ -16,6 +16,7 @@ import type { Directory } from "@/utils/vault";
 import { Button } from "./Button";
 import { getAllButtons, SIDEBAR_BUTTONS_IDS } from "./Buttons";
 import { useTranslation } from "react-i18next";
+import { NexusLogo } from "@/components/NexusLogo";
 
 const Sidebar = ({
   selected,
@@ -30,13 +31,11 @@ const Sidebar = ({
   const { disconnect } = useStorageSync();
   const [newDirectory, setNewDirectory] = useState("");
   const [isAddDirectory, setIsAddDirectory] = useState(false);
-  const { isPendingSync, setIsPendingSync, isSaving } = useCloudStore(
-    (state) => state,
-  );
+  const isPendingSync = useCloudStore((state) => state.isPendingSync);
+  const isSaving = useCloudStore((state) => state.isSaving);
   const [isLogoutPending, setIsLogoutPending] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncSuccess, setSyncSuccess] = useState(false);
-  const { saveVault } = useVaultActions();
   const saveNow = useSaveNow();
 
   const iconsSize = 20;
@@ -76,8 +75,7 @@ const Sidebar = ({
 
     try {
       if (isPendingSync) {
-        await saveVault();
-        setIsPendingSync(false);
+        await saveNow()
         setSyncSuccess(true);
 
         await new Promise((resolve) => setTimeout(resolve, 800));
@@ -91,7 +89,6 @@ const Sidebar = ({
   };
 
   const handleLogoutWithoutSync = () => {
-    setIsPendingSync(false);
     disconnect();
   };
 
@@ -106,7 +103,7 @@ const Sidebar = ({
     <section className="nexus-sidebar bg-navigation flex flex-col gap-[20px] items-start border-r border-line h-full overflow-hidden max-w-[248px] w-full">
       <div className="w-full">
         <div className="nexus-brand-panel flex items-center gap-[10px] justify-center h-[60px] py-[20px]">
-          <img src="/logo.svg" alt="Logo" className="nexus-logo w-[40px]" />
+          <NexusLogo className="w-[40px] shrink-0 text-primary" />
           <h1 className="text-primary font-bold text-[22px]">Nexus</h1>
         </div>
         <hr className="w-full text-line" />

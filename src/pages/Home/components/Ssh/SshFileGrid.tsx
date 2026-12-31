@@ -31,6 +31,7 @@ export interface SshFileGridProps {
   foldersOnly?: boolean;
   multiSelect?: boolean;
   contextMenuActions?: SshFileAction[];
+  disabledActions?: SshFileAction[];
   className?: string;
   getIcon?: (entry: SshEntry) => React.ReactNode;
   getExtraInfo?: (entry: SshEntry) => { label: string; value: string }[];
@@ -129,6 +130,7 @@ export function SshFileGrid({
   foldersOnly = false,
   multiSelect = false,
   contextMenuActions,
+  disabledActions = [],
   className = "",
   getIcon,
   getExtraInfo = () => [],
@@ -228,12 +230,19 @@ export function SshFileGrid({
     );
   }
 
+  const backgroundMenuActions = useMemo<SshFileAction[]>(() => {
+    const canShowNewFolder =
+      !contextMenuActions || contextMenuActions.includes("new_folder");
+    return canShowNewFolder ? ["new_folder", "refresh"] : ["refresh"];
+  }, [contextMenuActions]);
+
   return (
     <SshContextMenu
       entry={null}
       currentPath={currentPath}
       onAction={onAction}
-      visibleActions={["refresh"]}
+      visibleActions={backgroundMenuActions}
+      disabledActions={disabledActions}
       triggerClassName="h-full w-full"
     >
       <div
@@ -284,6 +293,7 @@ export function SshFileGrid({
                 currentPath={currentPath}
                 onAction={onAction}
                 visibleActions={contextMenuActions}
+                disabledActions={disabledActions}
                 triggerClassName="w-full"
               >
                 {viewMode === "list" ? (

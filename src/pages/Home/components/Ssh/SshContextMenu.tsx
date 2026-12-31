@@ -100,7 +100,7 @@ export function SshContextMenu({
       new_folder: {
         label: isEn ? "New folder" : "Nova pasta",
         icon: <FolderPlus className="h-4 w-4 shrink-0" />,
-        disabledWhen: (target) => Boolean(target && !target.is_dir),
+        disabledWhen: () => false,
       },
       new_file: {
         label: isEn ? "New file" : "Novo arquivo",

@@ -3,6 +3,11 @@ export interface SshEntry {
   is_dir: boolean;
 }
 
+export interface WslDistroInfo {
+  name: string;
+  homePath: string | null;
+}
+
 export interface SshEntryExtended extends SshEntry {
   size?: number;
   modified?: number;

@@ -105,6 +105,8 @@ export const useCloudStore = create<CloudState>((set) => ({
       accessToken: null,
       expiresIn: null,
       isTokenValid: false,
+      isPendingSync: false,
+      isSaving: false,
       vault: null,
       summaryVault: null,
     });

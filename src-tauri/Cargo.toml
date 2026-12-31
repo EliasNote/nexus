@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "0.2.0"
+version = "0.2.1"
 description = "A Tauri App"
 authors = ["you"]
 license = "Apache-2.0"
@@ -33,3 +33,7 @@ tokio = { version = "1", features = ["rt", "sync", "time", "io-util", "net"] }
 russh = { version = "0.67.1", default-features = false, features = ["ring", "key-encryption", "key-rsa", "key-ecdsa", "cipher-aes-ctr", "cipher-aes-gcm", "kex-ecdh", "hash-sha1"] }
 russh-sftp = "4.0.0"
 tempfile = "3"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-process = "2"
+tauri-plugin-updater = "2"

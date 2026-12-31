@@ -9,7 +9,7 @@ import type {
 } from "../../types";
 import { logger } from "@/utils/logger";
 
-const VAULT_FILE_NAME = "vault.json";
+const VAULT_FILE_NAME = "nexus-vault.json";
 const APP_DATA_SPACE = "appDataFolder";
 
 function requireToken(token: string | null): string {
