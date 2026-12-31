@@ -12,15 +12,22 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
+  createSshDir,
+  deleteSshEntry,
   disconnectSsh,
   getSshHomeDir,
+  getSshWslDistros,
   initialize,
   listSshDir,
+  renameSshEntry,
   setSshPath,
 } from "@/hooks/providers/ssh/sshSync";
 import { useCloudStore } from "@/hooks/useCloudStore";
 import { loadSettings, saveSettings } from "@/config/settingsStore";
-import type { SshEntry } from "@/hooks/providers/ssh/sshFsTypes";
+import type {
+  SshEntry,
+  WslDistroInfo,
+} from "@/hooks/providers/ssh/sshFsTypes";
 import { SshFileBrowser } from "./SshFileBrowser";
 import { isNexusVaultFile } from "./SshFileGrid";
 import {
@@ -28,34 +35,17 @@ import {
   type QuickAccessItem,
   type TreeNode,
 } from "./SshFileTree";
+import {
+  WSL_UNC_ROOT,
+  getParentSshPath,
+  getSshRootPath,
+  isWslUncPath,
+  isWslUncRoot,
+  joinSshPath,
+  normalizeSshPath,
+} from "./sshPaths";
 
 type Step = "config" | "loading" | "browser" | "error" | "success";
-
-function normalizeSshPath(raw: string): string {
-  let cleaned = raw.trim().replace(/\\/g, "/").replace(/\/+/g, "/");
-  if (!cleaned || cleaned === "/") return "/";
-
-  // Normaliza caminhos Windows no SFTP (ex: "C:" ou "C:/Users/..." -> "/C:" ou "/C:/Users/...")
-  if (/^[A-Za-z]:($|\/)/.test(cleaned) || !cleaned.startsWith("/")) {
-    cleaned = `/${cleaned}`;
-  }
-
-  return cleaned.length > 1 && cleaned.endsWith("/")
-    ? cleaned.slice(0, -1)
-    : cleaned;
-}
-
-function joinSshPath(base: string, name: string): string {
-  const cleanBase = normalizeSshPath(base);
-  return cleanBase === "/" ? `/${name}` : `${cleanBase}/${name}`;
-}
-
-function getParentSshPath(path: string): string {
-  const clean = normalizeSshPath(path);
-  if (clean === "/") return "/";
-  const idx = clean.lastIndexOf("/");
-  return idx <= 0 ? "/" : clean.slice(0, idx);
-}
 
 export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
   const { t, i18n } = useTranslation();
@@ -79,6 +69,7 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
   const [privateKeyPath, setPrivateKeyPath] = useState("");
   const [connectedInitialPath, setConnectedInitialPath] = useState("/");
   const [remoteHomeDir, setRemoteHomeDir] = useState<string | null>(null);
+  const [remoteWslDistros, setRemoteWslDistros] = useState<WslDistroInfo[]>([]);
 
   // Estado do navegador estilo Chrome
   const [browserPath, setBrowserPath] = useState("/");
@@ -153,10 +144,12 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
         setBrowserPath(normalized);
         setSelectedEntry(null);
 
-        const parts = normalized.split("/").filter(Boolean);
+        const root = getSshRootPath(normalized);
+        const relative = root === "/" ? normalized : normalized.slice(root.length);
+        const parts = relative.split("/").filter(Boolean);
         setExpandedPaths((prev) => {
           const next = { ...prev };
-          let acc = "";
+          let acc = root === "/" ? "" : root;
           for (const part of parts.slice(0, -1)) {
             acc += `/${part}`;
             next[acc] = true;
@@ -199,11 +192,16 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
       rawTrimmedPath === "~" ||
       rawTrimmedPath.startsWith("~/") ||
       rawTrimmedPath.startsWith("~\\");
-    const initialPath = !hasCustomPath
+    const normalizedCustomPath = hasCustomPath
+      ? normalizeSshPath(rawTrimmedPath)
+      : ".";
+    const startsAtWslRoot =
+      hasCustomPath && !isTildePath && isWslUncRoot(normalizedCustomPath);
+    const initialPath = !hasCustomPath || startsAtWslRoot
       ? "."
       : isTildePath
         ? rawTrimmedPath
-        : normalizeSshPath(rawTrimmedPath);
+        : normalizedCustomPath;
 
     if (!trimmedHost || !trimmedUser) {
       setError(t("ssh.errorFields"));
@@ -226,10 +224,15 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
       await initialize(config, trustedFingerprint);
       hasUnconfirmedSessionRef.current = true;
 
-      const resolvedHome = await getSshHomeDir();
+      const [resolvedHome, detectedWslDistros] = await Promise.all([
+        getSshHomeDir(),
+        getSshWslDistros(),
+      ]);
       const normalizedHome = resolvedHome ? normalizeSshPath(resolvedHome) : null;
       if (!hasCustomPath) {
         startPath = normalizedHome ?? "/";
+      } else if (startsAtWslRoot) {
+        startPath = normalizedCustomPath;
       } else if (isTildePath) {
         const suffix = rawTrimmedPath.slice(1).replace(/^[\\/]+/, "");
         startPath = suffix
@@ -239,9 +242,22 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
         startPath = initialPath;
       }
 
+      const initialDirCache: Record<string, SshEntry[]> =
+        detectedWslDistros.length > 0
+          ? {
+              [WSL_UNC_ROOT]: detectedWslDistros.map((distro) => ({
+                name: distro.name,
+                is_dir: true,
+              })),
+            }
+          : {};
+
       setRemoteHomeDir(normalizedHome);
-      setConnectedInitialPath(startPath);
-      setDirCache({});
+      setRemoteWslDistros(detectedWslDistros);
+      setConnectedInitialPath(
+        startsAtWslRoot ? (normalizedHome ?? "/") : startPath,
+      );
+      setDirCache(initialDirCache);
       setExpandedPaths({});
       historyRef.current = { list: [], index: -1 };
       setBrowserHistory([]);
@@ -296,7 +312,8 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
   }, [browserHistory, browserHistoryIndex, loadBrowserDir]);
 
   const handleGoUp = useCallback(() => {
-    if (browserPath === "/") return;
+    const root = getSshRootPath(browserPath);
+    if (browserPath === root) return;
     void loadBrowserDir(getParentSshPath(browserPath), true);
   }, [browserPath, loadBrowserDir]);
 
@@ -317,11 +334,90 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
     [dirCache, fetchDirectory, t],
   );
 
+  const handleCreateFolder = useCallback(
+    async (parentPath: string, folderName: string) => {
+      const normalizedParent = normalizeSshPath(parentPath);
+      await createSshDir(normalizedParent, folderName);
+      const updated = await fetchDirectory(normalizedParent);
+      const created = updated.find(
+        (item) => item.is_dir && item.name === folderName.trim(),
+      );
+      if (created && normalizedParent === browserPath) {
+        setSelectedEntry(created);
+      }
+    },
+    [browserPath, fetchDirectory],
+  );
+
+  const handleRenameEntry = useCallback(
+    async (parentPath: string, entry: SshEntry, newName: string) => {
+      const normalizedParent = normalizeSshPath(parentPath);
+      const finalName = await renameSshEntry(
+        normalizedParent,
+        entry.name,
+        newName,
+      );
+      if (entry.is_dir) {
+        const oldFullPath = joinSshPath(normalizedParent, entry.name);
+        setDirCache((prev) => {
+          const next: Record<string, SshEntry[]> = {};
+          for (const [k, v] of Object.entries(prev)) {
+            if (k !== oldFullPath && !k.startsWith(`${oldFullPath}/`)) {
+              next[k] = v;
+            }
+          }
+          return next;
+        });
+      }
+      const updated = await fetchDirectory(normalizedParent);
+      const renamed = updated.find((item) => item.name === finalName);
+      if (normalizedParent === browserPath) {
+        setSelectedEntry(renamed ?? null);
+      }
+    },
+    [browserPath, fetchDirectory],
+  );
+
+  const handleDeleteEntry = useCallback(
+    async (parentPath: string, entry: SshEntry) => {
+      const normalizedParent = normalizeSshPath(parentPath);
+      await deleteSshEntry(normalizedParent, entry.name, entry.is_dir);
+      if (entry.is_dir) {
+        const deletedFullPath = joinSshPath(normalizedParent, entry.name);
+        setDirCache((prev) => {
+          const next: Record<string, SshEntry[]> = {};
+          for (const [k, v] of Object.entries(prev)) {
+            if (k !== deletedFullPath && !k.startsWith(`${deletedFullPath}/`)) {
+              next[k] = v;
+            }
+          }
+          return next;
+        });
+      }
+      await fetchDirectory(normalizedParent);
+      if (normalizedParent === browserPath && selectedEntry?.name === entry.name) {
+        setSelectedEntry(null);
+      }
+    },
+    [browserPath, fetchDirectory, selectedEntry],
+  );
+
+  const activeWslRoot = useMemo<string | undefined>(() => {
+    if (isWslUncPath(browserPath)) {
+      return getSshRootPath(browserPath);
+    }
+    return remoteWslDistros.length > 0 ? WSL_UNC_ROOT : undefined;
+  }, [browserPath, remoteWslDistros]);
+
   const quickAccess = useMemo<QuickAccessItem[]>(() => {
     const items: QuickAccessItem[] = [];
     const trimmedUser = username.trim();
 
-    if (connectedInitialPath && connectedInitialPath !== "/") {
+    if (
+      connectedInitialPath &&
+      connectedInitialPath !== "/" &&
+      !isWslUncRoot(connectedInitialPath)
+    ) {
       items.push({
         label: isEn ? "Initial folder" : "Pasta inicial",
         path: connectedInitialPath,
@@ -335,6 +431,22 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
         icon: "home",
       });
     }
+    for (const distro of remoteWslDistros) {
+      if (distro.homePath && distro.homePath !== connectedInitialPath) {
+        items.push({
+          label: `${distro.name} (Home)`,
+          path: distro.homePath,
+          icon: "wsl",
+        });
+      }
+    }
+    if (activeWslRoot) {
+      items.push({
+        label: "Linux (WSL)",
+        path: activeWslRoot,
+        icon: "wsl",
+      });
+    }
     items.push({
       label: isEn ? "System root" : "Raiz do servidor",
       path: "/",
@@ -342,53 +454,75 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
     });
 
     return items;
-  }, [connectedInitialPath, isEn, remoteHomeDir, username]);
+  }, [
+    activeWslRoot,
+    connectedInitialPath,
+    isEn,
+    remoteHomeDir,
+    remoteWslDistros,
+    username,
+  ]);
 
-  const treeNodes = useMemo<TreeNode[]>(() => {
-    const buildBranch = (parentPath: string): TreeNode[] => {
-      const cached = dirCache[parentPath];
-      const map = new Map<string, SshEntry>();
-
-      if (cached) {
-        for (const entry of cached) {
-          if (entry.is_dir) map.set(entry.name, entry);
-        }
-      }
-
+  const buildBranchForRoot = useCallback(
+    (rootPath: string): TreeNode[] => {
       const normalizedBrowser = normalizeSshPath(browserPath);
-      if (normalizedBrowser !== "/") {
-        const prefix = parentPath === "/" ? "" : parentPath;
-        if (parentPath === "/" || normalizedBrowser.startsWith(`${prefix}/`)) {
-          const rest = normalizedBrowser.slice(prefix.length).replace(/^\//, "");
-          const nextSegment = rest.split("/")[0];
-          if (nextSegment && !map.has(nextSegment)) {
-            map.set(nextSegment, { name: nextSegment, is_dir: true });
+      const browserBelongsToRoot = getSshRootPath(normalizedBrowser) === rootPath;
+
+      const buildBranch = (parentPath: string): TreeNode[] => {
+        const cached = dirCache[parentPath];
+        const map = new Map<string, SshEntry>();
+
+        if (cached) {
+          for (const entry of cached) {
+            if (entry.is_dir) map.set(entry.name, entry);
           }
         }
-      }
 
-      return entriesToTreeNodes(Array.from(map.values()), parentPath).map(
-        (baseNode) => {
-          const expanded = Boolean(expandedPaths[baseNode.path]);
-          const hasCache = Boolean(dirCache[baseNode.path]);
-          const children = expanded ? buildBranch(baseNode.path) : undefined;
-          const hasSubdirs = hasCache
-            ? dirCache[baseNode.path].some((e) => e.is_dir)
-            : true;
+        if (browserBelongsToRoot && normalizedBrowser !== rootPath) {
+          const prefix = parentPath === "/" ? "" : parentPath;
+          if (parentPath === rootPath || normalizedBrowser.startsWith(`${prefix}/`)) {
+            const rest = normalizedBrowser.slice(prefix.length).replace(/^\//, "");
+            const nextSegment = rest.split("/")[0];
+            if (nextSegment && !map.has(nextSegment)) {
+              map.set(nextSegment, { name: nextSegment, is_dir: true });
+            }
+          }
+        }
 
-          return {
-            ...baseNode,
-            expanded,
-            loading: Boolean(loadingPaths[baseNode.path]),
-            hasChildren: hasSubdirs,
-            children,
-          };
-        },
-      );
-    };
+        return entriesToTreeNodes(Array.from(map.values()), parentPath).map(
+          (baseNode) => {
+            const expanded = Boolean(expandedPaths[baseNode.path]);
+            const hasCache = Boolean(dirCache[baseNode.path]);
+            const children = expanded ? buildBranch(baseNode.path) : undefined;
+            const hasSubdirs = hasCache
+              ? dirCache[baseNode.path].some((e) => e.is_dir)
+              : true;
 
-    return buildBranch("/");
-  }, [browserPath, dirCache, expandedPaths, loadingPaths]);
+            return {
+              ...baseNode,
+              expanded,
+              loading: Boolean(loadingPaths[baseNode.path]),
+              hasChildren: hasSubdirs,
+              children,
+            };
+          },
+        );
+      };
+
+      return buildBranch(rootPath);
+    },
+    [browserPath, dirCache, expandedPaths, loadingPaths],
+  );
+
+  const treeNodes = useMemo<TreeNode[]>(
+    () => buildBranchForRoot("/"),
+    [buildBranchForRoot],
+  );
+
+  const wslTreeNodes = useMemo<TreeNode[] | undefined>(
+    () => (activeWslRoot ? buildBranchForRoot(activeWslRoot) : undefined),
+    [activeWslRoot, buildBranchForRoot],
+  );
 
   const confirmAndSaveFolder = async (finalRawPath: string) => {
     const finalPath = normalizeSshPath(finalRawPath);
@@ -406,9 +540,7 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
     };
 
     try {
-      if (finalPath !== connectedInitialPath) {
-        await setSshPath(finalPath);
-      }
+      await setSshPath(finalPath);
 
       await saveSettings("ssh", null, finalConfig);
       hasUnconfirmedSessionRef.current = false;
@@ -433,10 +565,11 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
       : null;
 
   const destinationPath = selectedFolderPath ?? browserPath;
+  const isCurrentPathVirtualWslRoot = isWslUncRoot(browserPath);
   const currentEntries = dirCache[browserPath] ?? [];
-  const hasVaultInCurrent = currentEntries.some((entry) =>
-    isNexusVaultFile(entry),
-  );
+  const hasVaultInCurrent =
+    !isCurrentPathVirtualWslRoot &&
+    currentEntries.some((entry) => isNexusVaultFile(entry));
 
   return (
     <div className="home-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
@@ -714,6 +847,8 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
                 isLoading={browserLoading}
                 treeNodes={treeNodes}
                 treeRootPath="/"
+                wslTreeNodes={wslTreeNodes}
+                wslTreeRootPath={activeWslRoot}
                 quickAccess={quickAccess}
                 selectedTreePath={browserPath}
                 openTreePath={browserPath}
@@ -724,7 +859,14 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
                 showFoldersOnlyToggle={true}
                 showVaultBanner={true}
                 multiSelect={false}
-                contextMenuActions={["open", "copy_path", "refresh"]}
+                contextMenuActions={[
+                  "open",
+                  "new_folder",
+                  "rename",
+                  "delete",
+                  "copy_path",
+                  "refresh",
+                ]}
                 canGoBack={browserHistoryIndex > 0}
                 canGoForward={browserHistoryIndex < browserHistory.length - 1}
                 onGoBack={handleGoBack}
@@ -734,6 +876,9 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
                 onRefresh={() => void loadBrowserDir(browserPath, false)}
                 onSelectEntry={(entry) => setSelectedEntry(entry)}
                 onToggleTreeExpand={handleToggleTreeExpand}
+                onCreateFolder={handleCreateFolder}
+                onRenameEntry={handleRenameEntry}
+                onDeleteEntry={handleDeleteEntry}
                 error={error || null}
                 onError={(msg) => setError(msg)}
                 className="border-0"
@@ -758,7 +903,11 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
                   className="truncate text-xs font-bold text-primary"
                   title={destinationPath}
                 >
-                  {destinationPath}
+                  {isCurrentPathVirtualWslRoot && !selectedFolderPath
+                    ? isEn
+                      ? "Select a WSL distribution"
+                      : "Selecione uma distribuição WSL"
+                    : destinationPath}
                 </p>
               </div>
 
@@ -774,14 +923,16 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
 
                 {selectedFolderPath ? (
                   <>
-                    <button
-                      type="button"
-                      onClick={() => void confirmAndSaveFolder(browserPath)}
-                      disabled={isApplyingFolder || browserLoading}
-                      className="cursor-pointer border border-line-strong bg-surface-low px-3.5 py-2 text-xs font-bold text-primary transition-colors hover:border-line-focus hover:bg-surface-raised disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {t("ssh.useThisFolder")}
-                    </button>
+                    {!isCurrentPathVirtualWslRoot && (
+                      <button
+                        type="button"
+                        onClick={() => void confirmAndSaveFolder(browserPath)}
+                        disabled={isApplyingFolder || browserLoading}
+                        className="cursor-pointer border border-line-strong bg-surface-low px-3.5 py-2 text-xs font-bold text-primary transition-colors hover:border-line-focus hover:bg-surface-raised disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {t("ssh.useThisFolder")}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => void confirmAndSaveFolder(destinationPath)}
@@ -798,7 +949,11 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
                   <button
                     type="button"
                     onClick={() => void confirmAndSaveFolder(browserPath)}
-                    disabled={isApplyingFolder || browserLoading}
+                    disabled={
+                      isApplyingFolder ||
+                      browserLoading ||
+                      isCurrentPathVirtualWslRoot
+                    }
                     className="home-primary-action flex cursor-pointer items-center gap-1.5 bg-brand px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {isApplyingFolder && (

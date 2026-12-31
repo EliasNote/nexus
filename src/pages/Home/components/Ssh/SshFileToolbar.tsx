@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ArrowUp,
   Folder,
+  FolderPlus,
   LayoutGrid,
   List,
   RefreshCw,
@@ -30,6 +31,8 @@ export interface SshFileToolbarProps {
   onSearchChange?: (query: string) => void;
   searchInputRef?: RefObject<HTMLInputElement | null>;
   showSearch?: boolean;
+  onNewFolder?: () => void;
+  canCreateFolder?: boolean;
   foldersOnly?: boolean;
   onFoldersOnlyChange?: (value: boolean) => void;
   editAddressTrigger?: number;
@@ -53,6 +56,8 @@ export function SshFileToolbar({
   onSearchChange,
   searchInputRef,
   showSearch = true,
+  onNewFolder,
+  canCreateFolder = true,
   foldersOnly,
   onFoldersOnlyChange,
   editAddressTrigger = 0,
@@ -147,6 +152,22 @@ export function SshFileToolbar({
               </button>
             )}
           </div>
+        )}
+
+        {onNewFolder && (
+          <button
+            type="button"
+            onClick={onNewFolder}
+            disabled={!canCreateFolder}
+            title={isEn ? "New folder (Ctrl+Shift+N)" : "Nova pasta (Ctrl+Shift+N)"}
+            aria-label={isEn ? "New folder" : "Nova pasta"}
+            className="flex h-8 cursor-pointer items-center gap-1.5 border border-line-strong bg-surface px-2 text-xs text-secondary transition-colors hover:border-line-focus hover:bg-surface-raised hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <FolderPlus className="h-3.5 w-3.5 text-brand" />
+            <span className="hidden sm:inline">
+              {isEn ? "New folder" : "Nova pasta"}
+            </span>
+          </button>
         )}
 
         {onFoldersOnlyChange && foldersOnly !== undefined && (

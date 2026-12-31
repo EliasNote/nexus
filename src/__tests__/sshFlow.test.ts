@@ -29,7 +29,23 @@ vi.mock("@tauri-apps/plugin-store", () => ({
 }));
 
 import { loadSettings, saveSettings } from "@/config/settingsStore";
-import { disconnectSsh, initialize, sshStorage } from "@/hooks/providers/ssh/sshSync";
+import {
+  createSshDir,
+  deleteSshEntry,
+  disconnectSsh,
+  getSshWslDistros,
+  initialize,
+  renameSshEntry,
+  sshStorage,
+} from "@/hooks/providers/ssh/sshSync";
+import {
+  getParentSshPath,
+  getSshRootPath,
+  isWslUncPath,
+  isWslUncRoot,
+  joinSshPath,
+  normalizeSshPath,
+} from "@/pages/Home/components/Ssh/sshPaths";
 import { logger } from "@/utils/logger";
 import type { EncryptedVault } from "@/utils/vault";
 
@@ -195,6 +211,86 @@ describe("SSH client and settings persistence flow", () => {
       port: "22",
       username: "alice",
       kind: "key-passphrase",
+    });
+  });
+
+  it("preserves WSL2 UNC double-slash paths across normalization, joining, and parent navigation", async () => {
+    expect(normalizeSshPath("\\\\wsl.localhost\\Ubuntu\\home\\elias\\")).toBe(
+      "//wsl.localhost/Ubuntu/home/elias",
+    );
+    expect(normalizeSshPath("///WSL.LOCALHOST/Ubuntu//home/")).toBe(
+      "//wsl.localhost/Ubuntu/home",
+    );
+    expect(normalizeSshPath("/wsl.localhost/Ubuntu")).toBe(
+      "//wsl.localhost/Ubuntu",
+    );
+    expect(normalizeSshPath("\\\\wsl.localhost\\")).toBe("//wsl.localhost");
+    expect(normalizeSshPath("\\\\wsl$\\Debian\\home")).toBe(
+      "//wsl$/Debian/home",
+    );
+    expect(normalizeSshPath("C:\\Users\\elias")).toBe("/C:/Users/elias");
+
+    expect(isWslUncPath("//wsl.localhost/Ubuntu")).toBe(true);
+    expect(isWslUncRoot("//wsl.localhost")).toBe(true);
+    expect(isWslUncRoot("//wsl.localhost/Ubuntu")).toBe(false);
+    expect(getSshRootPath("//wsl.localhost/Ubuntu/home")).toBe(
+      "//wsl.localhost",
+    );
+    expect(getSshRootPath("/C:/Users/elias")).toBe("/");
+
+    expect(joinSshPath("//wsl.localhost", "Ubuntu")).toBe(
+      "//wsl.localhost/Ubuntu",
+    );
+    expect(joinSshPath("//wsl.localhost/Ubuntu", "home")).toBe(
+      "//wsl.localhost/Ubuntu/home",
+    );
+    expect(getParentSshPath("//wsl.localhost/Ubuntu/home")).toBe(
+      "//wsl.localhost/Ubuntu",
+    );
+    expect(getParentSshPath("//wsl.localhost/Ubuntu")).toBe("//wsl.localhost");
+    expect(getParentSshPath("//wsl.localhost")).toBe("//wsl.localhost");
+
+    invokeMock.mockResolvedValueOnce([
+      { name: "Ubuntu", homePath: "//wsl.localhost/Ubuntu/home/elias" },
+      { name: "docker-desktop", homePath: null },
+    ]);
+    await expect(getSshWslDistros()).resolves.toEqual([
+      { name: "Ubuntu", homePath: "//wsl.localhost/Ubuntu/home/elias" },
+      { name: "docker-desktop", homePath: null },
+    ]);
+    expect(invokeMock).toHaveBeenCalledWith("ssh_wsl_distros");
+  });
+
+  it("invokes create, rename, and delete folder/entry commands cleanly", async () => {
+    invokeMock
+      .mockResolvedValueOnce("//wsl.localhost/Ubuntu/home/elias/.nexus")
+      .mockResolvedValueOnce("cofre-novo")
+      .mockResolvedValueOnce(undefined);
+
+    await expect(
+      createSshDir("//wsl.localhost/Ubuntu/home/elias", ".nexus"),
+    ).resolves.toBe("//wsl.localhost/Ubuntu/home/elias/.nexus");
+    expect(invokeMock).toHaveBeenCalledWith("ssh_create_dir", {
+      parentPath: "//wsl.localhost/Ubuntu/home/elias",
+      name: ".nexus",
+    });
+
+    await expect(
+      renameSshEntry("//wsl.localhost/Ubuntu/home/elias", ".nexus", "cofre-novo"),
+    ).resolves.toBe("cofre-novo");
+    expect(invokeMock).toHaveBeenCalledWith("ssh_rename_entry", {
+      parentPath: "//wsl.localhost/Ubuntu/home/elias",
+      oldName: ".nexus",
+      newName: "cofre-novo",
+    });
+
+    await expect(
+      deleteSshEntry("//wsl.localhost/Ubuntu/home/elias", "cofre-novo", true),
+    ).resolves.toBeUndefined();
+    expect(invokeMock).toHaveBeenCalledWith("ssh_delete_entry", {
+      parentPath: "//wsl.localhost/Ubuntu/home/elias",
+      name: "cofre-novo",
+      isDir: true,
     });
   });
 });

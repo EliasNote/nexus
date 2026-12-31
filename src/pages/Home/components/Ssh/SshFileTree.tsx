@@ -7,6 +7,7 @@ import {
   Home,
   Loader2,
   ShieldCheck,
+  Terminal,
 } from "lucide-react";
 import { SshContextMenu } from "./SshContextMenu";
 import type { SshEntry, SshFileAction } from "@/hooks/providers/ssh/sshFsTypes";
@@ -15,7 +16,7 @@ import { useTranslation } from "react-i18next";
 export interface QuickAccessItem {
   label: string;
   path: string;
-  icon?: "home" | "root" | "vault";
+  icon?: "home" | "root" | "vault" | "wsl";
 }
 
 export interface TreeNode {
@@ -30,6 +31,8 @@ export interface TreeNode {
 export interface SshFileTreeProps {
   rootPath: string;
   nodes: TreeNode[];
+  wslRootPath?: string;
+  wslNodes?: TreeNode[];
   quickAccess?: QuickAccessItem[];
   selectedPath?: string;
   openPath?: string;
@@ -207,6 +210,8 @@ function TreeNodeComponent({
 export function SshFileTree({
   rootPath,
   nodes,
+  wslRootPath,
+  wslNodes,
   quickAccess = [],
   selectedPath,
   openPath,
@@ -226,6 +231,8 @@ export function SshFileTree({
         return <Home className="h-3.5 w-3.5 shrink-0 text-brand" />;
       case "vault":
         return <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-success" />;
+      case "wsl":
+        return <Terminal className="h-3.5 w-3.5 shrink-0 text-brand" />;
       default:
         return <HardDrive className="h-3.5 w-3.5 shrink-0 text-muted" />;
     }
@@ -298,6 +305,39 @@ export function SshFileTree({
               maxDepth={maxDepth}
             />
           ))}
+
+          {wslRootPath && (
+            <div className="mt-2">
+              <button
+                type="button"
+                onClick={() => onNavigate(wslRootPath)}
+                className={`flex w-full cursor-pointer items-center gap-2 border-l-2 px-3 py-1.5 text-left text-xs transition-colors ${
+                  selectedPath === wslRootPath
+                    ? "border-l-brand bg-selected font-bold text-primary"
+                    : "border-l-transparent text-secondary hover:bg-surface-hover hover:text-primary"
+                }`}
+                title={wslRootPath}
+              >
+                <Terminal className="h-3.5 w-3.5 shrink-0 text-brand" />
+                <span className="truncate">Linux (WSL)</span>
+              </button>
+
+              {(wslNodes ?? []).map((node) => (
+                <TreeNodeComponent
+                  key={node.path}
+                  node={node}
+                  depth={1}
+                  selectedPath={selectedPath}
+                  openPath={openPath}
+                  onNavigate={onNavigate}
+                  onToggleExpand={onToggleExpand}
+                  onAction={onAction}
+                  indentSize={indentSize}
+                  maxDepth={maxDepth}
+                />
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </aside>

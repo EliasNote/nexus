@@ -6,7 +6,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import { ShieldCheck } from "lucide-react";
+import { AlertCircle, FolderPlus, Loader2, Pencil, ShieldCheck, Trash2 } from "lucide-react";
 import { SshFileGrid, isNexusVaultFile, type SshFileGridProps } from "./SshFileGrid";
 import { SshFileToolbar, type SshFileToolbarProps } from "./SshFileToolbar";
 import {
@@ -21,6 +21,12 @@ import type {
   SshFileBrowserProps,
 } from "@/hooks/providers/ssh/sshFsTypes";
 import { useTranslation } from "react-i18next";
+import {
+  getParentSshPath,
+  getSshRootPath,
+  isWslUncRoot,
+  joinSshPath,
+} from "./sshPaths";
 
 export interface SshFileBrowserInternalProps
   extends Omit<
@@ -33,6 +39,8 @@ export interface SshFileBrowserInternalProps
   isLoading?: boolean;
   treeNodes?: TreeNode[];
   treeRootPath?: string;
+  wslTreeNodes?: TreeNode[];
+  wslTreeRootPath?: string;
   quickAccess?: QuickAccessItem[];
   selectedTreePath?: string;
   openTreePath?: string;
@@ -48,6 +56,13 @@ export interface SshFileBrowserInternalProps
   onSelectEntry?: (entry: SshEntry | null, multi?: boolean) => void;
   onNewFolder?: () => void;
   onNewFile?: () => void;
+  onCreateFolder?: (parentPath: string, folderName: string) => Promise<void>;
+  onRenameEntry?: (
+    parentPath: string,
+    entry: SshEntry,
+    newName: string,
+  ) => Promise<void>;
+  onDeleteEntry?: (parentPath: string, entry: SshEntry) => Promise<void>;
   onSearchChange?: (query: string) => void;
   onToggleTreeExpand?: (path: string, node: TreeNode) => void;
   onSelectionAction?: (action: SshFileAction) => void;
@@ -65,24 +80,14 @@ export interface SshFileBrowserInternalProps
   error?: string | null;
 }
 
-function getParentPath(path: string): string {
-  const clean = path.trim().replace(/\/+$/, "") || "/";
-  if (clean === "/") return "/";
-  const idx = clean.lastIndexOf("/");
-  return idx <= 0 ? "/" : clean.slice(0, idx);
-}
-
-function joinSshPath(basePath: string, name: string): string {
-  const clean = basePath === "/" ? "" : basePath.replace(/\/+$/, "");
-  return `${clean}/${name}` || "/";
-}
-
 export function SshFileBrowser({
   currentPath: controlledPath,
   entries: controlledEntries,
   isLoading: controlledLoading,
   treeNodes: controlledTreeNodes = [],
   treeRootPath = "/",
+  wslTreeNodes: controlledWslTreeNodes,
+  wslTreeRootPath,
   quickAccess = [],
   selectedTreePath,
   openTreePath,
@@ -99,6 +104,9 @@ export function SshFileBrowser({
   onSelectEntry,
   onNewFolder,
   onNewFile,
+  onCreateFolder,
+  onRenameEntry,
+  onDeleteEntry,
   onSearchChange,
   onToggleTreeExpand,
   onSelectionAction,
@@ -148,10 +156,21 @@ export function SshFileBrowser({
   ]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const [editAddressTrigger, setEditAddressTrigger] = useState(0);
+  const [dialogState, setDialogState] = useState<
+    | { mode: "new_folder" }
+    | { mode: "rename"; entry: SshEntry }
+    | { mode: "delete"; entry: SshEntry }
+    | null
+  >(null);
+  const [dialogInput, setDialogInput] = useState("");
+  const [dialogError, setDialogError] = useState("");
+  const [dialogSubmitting, setDialogSubmitting] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const dialogInputRef = useRef<HTMLInputElement>(null);
 
   const currentPath = isControlledPath ? controlledPath : internalPath;
+  const isReadOnlyDirectory = isWslUncRoot(currentPath);
   const rawEntries = isControlledEntries ? controlledEntries : [];
   const isLoading = isControlledLoading ? controlledLoading : false;
   const selectedEntry = isControlledSelection
@@ -213,7 +232,8 @@ export function SshFileBrowser({
   const canGoBack = controlledCanGoBack ?? historyIndex > 0;
   const canGoForward =
     controlledCanGoForward ?? historyIndex < history.length - 1;
-  const canGoUp = currentPath !== "/";
+  const currentRootPath = getSshRootPath(currentPath);
+  const canGoUp = currentPath !== currentRootPath;
 
   const handleGoBack = useCallback(() => {
     if (onGoBack) {
@@ -242,9 +262,9 @@ export function SshFileBrowser({
       onGoUp();
       return;
     }
-    if (currentPath === "/") return;
-    handleNavigate(getParentPath(currentPath));
-  }, [currentPath, handleNavigate, onGoUp]);
+    if (currentPath === currentRootPath) return;
+    handleNavigate(getParentSshPath(currentPath));
+  }, [currentPath, currentRootPath, handleNavigate, onGoUp]);
 
   const handleSelect = useCallback(
     (entry: SshEntry | null, multi = false) => {
@@ -285,6 +305,111 @@ export function SshFileBrowser({
     [currentPath, handleNavigate, onFileOpen],
   );
 
+  useEffect(() => {
+    if (dialogState && dialogState.mode !== "delete") {
+      const id = requestAnimationFrame(() => {
+        dialogInputRef.current?.focus();
+        dialogInputRef.current?.select();
+      });
+      return () => cancelAnimationFrame(id);
+    }
+  }, [dialogState]);
+
+  const openNewFolderDialog = useCallback(() => {
+    if (isReadOnlyDirectory) return;
+    if (onCreateFolder) {
+      setDialogInput("");
+      setDialogError("");
+      setDialogState({ mode: "new_folder" });
+    } else {
+      onNewFolder?.();
+    }
+  }, [isReadOnlyDirectory, onCreateFolder, onNewFolder]);
+
+  const openRenameDialog = useCallback(
+    (target: SshEntry) => {
+      if (isReadOnlyDirectory) return;
+      if (onRenameEntry) {
+        setDialogInput(target.name);
+        setDialogError("");
+        setDialogState({ mode: "rename", entry: target });
+      } else {
+        onFileRename?.(target, joinSshPath(currentPath, target.name), "");
+      }
+    },
+    [currentPath, isReadOnlyDirectory, onFileRename, onRenameEntry],
+  );
+
+  const openDeleteDialog = useCallback(
+    (target: SshEntry) => {
+      if (isReadOnlyDirectory) return;
+      if (onDeleteEntry) {
+        setDialogError("");
+        setDialogState({ mode: "delete", entry: target });
+      } else {
+        void onFileDelete?.(target, joinSshPath(currentPath, target.name));
+      }
+    },
+    [currentPath, isReadOnlyDirectory, onDeleteEntry, onFileDelete],
+  );
+
+  const closeDialog = useCallback(() => {
+    if (dialogSubmitting) return;
+    setDialogState(null);
+    setDialogError("");
+  }, [dialogSubmitting]);
+
+  const submitDialog = useCallback(
+    async (e?: React.FormEvent) => {
+      e?.preventDefault();
+      if (!dialogState || dialogSubmitting) return;
+
+      setDialogError("");
+      setDialogSubmitting(true);
+      try {
+        if (dialogState.mode === "new_folder" && onCreateFolder) {
+          const trimmed = dialogInput.trim();
+          if (!trimmed) {
+            setDialogError(
+              isEn ? "Enter a folder name." : "Informe o nome da pasta.",
+            );
+            setDialogSubmitting(false);
+            return;
+          }
+          await onCreateFolder(currentPath, trimmed);
+        } else if (dialogState.mode === "rename" && onRenameEntry) {
+          const trimmed = dialogInput.trim();
+          if (!trimmed) {
+            setDialogError(
+              isEn ? "Enter a new name." : "Informe o novo nome.",
+            );
+            setDialogSubmitting(false);
+            return;
+          }
+          await onRenameEntry(currentPath, dialogState.entry, trimmed);
+        } else if (dialogState.mode === "delete" && onDeleteEntry) {
+          await onDeleteEntry(currentPath, dialogState.entry);
+        }
+        setDialogState(null);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err ?? "");
+        setDialogError(msg || (isEn ? "Operation failed." : "Falha na operação."));
+      } finally {
+        setDialogSubmitting(false);
+      }
+    },
+    [
+      currentPath,
+      dialogInput,
+      dialogState,
+      dialogSubmitting,
+      isEn,
+      onCreateFolder,
+      onDeleteEntry,
+      onRenameEntry,
+    ],
+  );
+
   const handleAction = useCallback(
     (action: SshFileAction, entry?: SshEntry) => {
       const targetEntry = entry ?? selectedEntry;
@@ -295,8 +420,13 @@ export function SshFileBrowser({
         return;
       }
 
+      if (action === "new_folder") {
+        openNewFolderDialog();
+        onSelectionAction?.(action);
+        return;
+      }
+
       if (!targetEntry) {
-        if (action === "new_folder") onNewFolder?.();
         if (action === "new_file") onNewFile?.();
         return;
       }
@@ -315,13 +445,10 @@ export function SshFileBrowser({
           onFileDownload?.(targetEntry, fullPath);
           break;
         case "delete":
-          onFileDelete?.(targetEntry, fullPath);
+          openDeleteDialog(targetEntry);
           break;
         case "rename":
-          onFileRename?.(targetEntry, fullPath, "");
-          break;
-        case "new_folder":
-          onNewFolder?.();
+          openRenameDialog(targetEntry);
           break;
         case "new_file":
           onNewFile?.();
@@ -337,13 +464,13 @@ export function SshFileBrowser({
       currentPath,
       handleNavigate,
       handleRefresh,
-      onFileDelete,
       onFileDownload,
       onFileOpen,
-      onFileRename,
       onNewFile,
-      onNewFolder,
       onSelectionAction,
+      openDeleteDialog,
+      openNewFolderDialog,
+      openRenameDialog,
       selectedEntry,
     ],
   );
@@ -366,6 +493,26 @@ export function SshFileBrowser({
 
   const handleContainerKeyDown = useCallback(
     (e: KeyboardEvent<HTMLDivElement>) => {
+      if (dialogState) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          closeDialog();
+        }
+        return;
+      }
+
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.shiftKey &&
+        e.key.toLowerCase() === "n" &&
+        (onCreateFolder || onNewFolder)
+      ) {
+        e.preventDefault();
+        openNewFolderDialog();
+        return;
+      }
+
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "l") {
         e.preventDefault();
         setEditAddressTrigger((prev) => prev + 1);
@@ -383,6 +530,26 @@ export function SshFileBrowser({
       if (targetTag === "INPUT" || targetTag === "TEXTAREA") return;
 
       onKeyDown?.(e);
+
+      if (
+        e.key === "F2" &&
+        selectedEntry &&
+        (onRenameEntry || onFileRename)
+      ) {
+        e.preventDefault();
+        openRenameDialog(selectedEntry);
+        return;
+      }
+
+      if (
+        e.key === "Delete" &&
+        selectedEntry &&
+        (onDeleteEntry || onFileDelete)
+      ) {
+        e.preventDefault();
+        openDeleteDialog(selectedEntry);
+        return;
+      }
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
         e.preventDefault();
@@ -412,13 +579,25 @@ export function SshFileBrowser({
       }
     },
     [
+      closeDialog,
+      dialogState,
       entries,
       handleGoUp,
       handleRefresh,
       handleSelect,
       isControlledSelection,
       multiSelect,
+      onCreateFolder,
+      onDeleteEntry,
+      onFileDelete,
+      onFileRename,
       onKeyDown,
+      onNewFolder,
+      onRenameEntry,
+      openDeleteDialog,
+      openNewFolderDialog,
+      openRenameDialog,
+      selectedEntry,
     ],
   );
 
@@ -440,6 +619,9 @@ export function SshFileBrowser({
       onSearchChange: handleSearchChange,
       searchInputRef,
       showSearch: true,
+      onNewFolder:
+        onCreateFolder || onNewFolder ? openNewFolderDialog : undefined,
+      canCreateFolder: !isReadOnlyDirectory && !isLoading,
       foldersOnly: showFoldersOnlyToggle ? foldersOnlyFilter : undefined,
       onFoldersOnlyChange: showFoldersOnlyToggle
         ? setFoldersOnlyFilter
@@ -461,9 +643,18 @@ export function SshFileBrowser({
       handleSearchChange,
       internalViewMode,
       isLoading,
+      isReadOnlyDirectory,
+      onCreateFolder,
+      onNewFolder,
+      openNewFolderDialog,
       searchQuery,
       showFoldersOnlyToggle,
     ],
+  );
+
+  const disabledContextActions = useMemo<SshFileAction[]>(
+    () => (isReadOnlyDirectory ? ["new_folder", "rename", "delete"] : []),
+    [isReadOnlyDirectory],
   );
 
   const gridProps: SshFileGridProps = useMemo(
@@ -483,6 +674,7 @@ export function SshFileBrowser({
       foldersOnly: showFoldersOnlyToggle ? foldersOnlyFilter : initialFoldersOnly,
       multiSelect,
       contextMenuActions,
+      disabledActions: disabledContextActions,
       getIcon,
       getExtraInfo,
       emptyMessage,
@@ -490,6 +682,7 @@ export function SshFileBrowser({
     [
       contextMenuActions,
       currentPath,
+      disabledContextActions,
       emptyMessage,
       entries,
       filesOnly,
@@ -514,6 +707,8 @@ export function SshFileBrowser({
     () => ({
       rootPath: treeRootPath,
       nodes: controlledTreeNodes,
+      wslRootPath: wslTreeRootPath,
+      wslNodes: controlledWslTreeNodes,
       quickAccess,
       selectedPath: selectedTreePath ?? currentPath,
       openPath: openTreePath ?? currentPath,
@@ -523,6 +718,7 @@ export function SshFileBrowser({
     }),
     [
       controlledTreeNodes,
+      controlledWslTreeNodes,
       currentPath,
       handleAction,
       handleNavigate,
@@ -531,17 +727,150 @@ export function SshFileBrowser({
       quickAccess,
       selectedTreePath,
       treeRootPath,
+      wslTreeRootPath,
     ],
   );
 
   return (
     <div
       onKeyDown={handleContainerKeyDown}
-      className={`flex h-full flex-col overflow-hidden border border-line bg-canvas ${className}`}
+      className={`relative flex h-full flex-col overflow-hidden border border-line bg-canvas ${className}`}
       style={{ height }}
       role="application"
       aria-label={isEn ? "SSH file browser" : "Navegador de arquivos SSH"}
     >
+      {dialogState && (
+        <div
+          className="absolute inset-0 z-30 flex items-center justify-center bg-black/65 p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={closeDialog}
+        >
+          <form
+            onSubmit={(e) => void submitDialog(e)}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm border border-line-strong bg-surface p-4 text-primary shadow-2xl"
+          >
+            <div className="flex items-center gap-2">
+              {dialogState.mode === "new_folder" && (
+                <>
+                  <FolderPlus className="h-4 w-4 shrink-0 text-brand" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider">
+                    {isEn ? "New folder" : "Nova pasta"}
+                  </h3>
+                </>
+              )}
+              {dialogState.mode === "rename" && (
+                <>
+                  <Pencil className="h-4 w-4 shrink-0 text-brand" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider">
+                    {isEn ? "Rename" : "Renomear"}
+                  </h3>
+                </>
+              )}
+              {dialogState.mode === "delete" && (
+                <>
+                  <Trash2 className="h-4 w-4 shrink-0 text-danger" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-danger">
+                    {isEn ? "Delete item" : "Excluir item"}
+                  </h3>
+                </>
+              )}
+            </div>
+
+            {dialogState.mode === "delete" ? (
+              <div className="mt-3 space-y-2 text-xs text-muted">
+                <p>
+                  {dialogState.entry.is_dir
+                    ? isEn
+                      ? `Delete empty folder "${dialogState.entry.name}"?`
+                      : `Deseja excluir a pasta vazia "${dialogState.entry.name}"?`
+                    : isEn
+                      ? `Permanently delete "${dialogState.entry.name}"?`
+                      : `Deseja excluir permanentemente "${dialogState.entry.name}"?`}
+                </p>
+                {isNexusVaultFile(dialogState.entry) && (
+                  <p className="border border-red-500/40 bg-red-500/10 p-2 font-bold text-danger">
+                    {isEn
+                      ? "Warning: this file is a Nexus vault."
+                      : "Atenção: este arquivo é um cofre do Nexus."}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="mt-3 space-y-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-muted">
+                  {dialogState.mode === "new_folder"
+                    ? isEn
+                      ? "Folder name"
+                      : "Nome da pasta"
+                    : isEn
+                      ? "New name"
+                      : "Novo nome"}
+                </label>
+                <input
+                  ref={dialogInputRef}
+                  type="text"
+                  value={dialogInput}
+                  onChange={(e) => setDialogInput(e.target.value)}
+                  disabled={dialogSubmitting}
+                  placeholder={
+                    dialogState.mode === "new_folder"
+                      ? isEn
+                        ? "Example: .nexus"
+                        : "Exemplo: .nexus"
+                      : ""
+                  }
+                  className="w-full border border-line-strong bg-surface-low px-3 py-2 text-xs text-primary outline-none placeholder:text-faint focus:border-line-focus"
+                />
+              </div>
+            )}
+
+            {dialogError && (
+              <div className="mt-3 flex items-start gap-1.5 border border-red-500/40 bg-red-500/10 p-2 text-xs text-danger">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{dialogError}</span>
+              </div>
+            )}
+
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={closeDialog}
+                disabled={dialogSubmitting}
+                className="cursor-pointer border border-line-strong bg-surface-low px-3 py-1.5 text-xs font-bold text-secondary transition-colors hover:bg-surface-raised hover:text-primary disabled:opacity-50"
+              >
+                {isEn ? "Cancel" : "Cancelar"}
+              </button>
+              <button
+                type="submit"
+                disabled={dialogSubmitting}
+                className={`flex cursor-pointer items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white transition-colors disabled:opacity-50 ${
+                  dialogState.mode === "delete"
+                    ? "bg-red-600 hover:bg-red-700"
+                    : "bg-brand hover:bg-blue-700"
+                }`}
+              >
+                {dialogSubmitting && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                )}
+                {dialogState.mode === "new_folder"
+                  ? isEn
+                    ? "Create"
+                    : "Criar"
+                  : dialogState.mode === "rename"
+                    ? isEn
+                      ? "Save"
+                      : "Salvar"
+                    : isEn
+                      ? "Delete"
+                      : "Excluir"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {showToolbar && <SshFileToolbar {...toolbarProps} />}
 
       {error && (

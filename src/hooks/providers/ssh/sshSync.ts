@@ -1,4 +1,5 @@
 import { loadSettings } from "@/config/settingsStore";
+import type { WslDistroInfo } from "@/hooks/providers/ssh/sshFsTypes";
 import type { SSHConfig, SshEntry, VaultStorage } from "@/hooks/types";
 import { useCloudStore } from "@/hooks/useCloudStore";
 import { logger } from "@/utils/logger";
@@ -64,6 +65,57 @@ export async function getSshHomeDir(): Promise<string | null> {
     return await invoke("ssh_home_dir");
   } catch (e) {
     logger.error("Erro ao solicitar diretório base no SSH", e);
+    throw e;
+  }
+}
+
+export async function getSshWslDistros(): Promise<WslDistroInfo[]> {
+  try {
+    return await invoke<WslDistroInfo[]>("ssh_wsl_distros");
+  } catch (e) {
+    logger.error("Erro ao detectar distribuições WSL no SSH", e);
+    return [];
+  }
+}
+
+export async function createSshDir(
+  parentPath: string,
+  name: string,
+): Promise<string> {
+  try {
+    return await invoke<string>("ssh_create_dir", { parentPath, name });
+  } catch (e) {
+    logger.error("Erro ao criar pasta no SSH", e);
+    throw e;
+  }
+}
+
+export async function renameSshEntry(
+  parentPath: string,
+  oldName: string,
+  newName: string,
+): Promise<string> {
+  try {
+    return await invoke<string>("ssh_rename_entry", {
+      parentPath,
+      oldName,
+      newName,
+    });
+  } catch (e) {
+    logger.error("Erro ao renomear item no SSH", e);
+    throw e;
+  }
+}
+
+export async function deleteSshEntry(
+  parentPath: string,
+  name: string,
+  isDir: boolean,
+): Promise<void> {
+  try {
+    await invoke("ssh_delete_entry", { parentPath, name, isDir });
+  } catch (e) {
+    logger.error("Erro ao excluir item no SSH", e);
     throw e;
   }
 }
