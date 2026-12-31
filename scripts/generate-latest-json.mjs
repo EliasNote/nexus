@@ -73,20 +73,28 @@ function detectPlatformTargets(assetName) {
  *
  * @param {object} params
  * @param {string} params.version Versão sem o prefixo `v` (ex: `0.2.0`)
+ * @param {string} [params.tagName] Tag exata da release no GitHub (ex: `v0.2.0`)
  * @param {{ body?: string, publishedAt?: string, assets?: Array<{ name: string, url: string }> }} params.releaseInfo
  * @param {Record<string, string>} params.signatures Mapa `{ "<nomeDoInstalador>": "<conteudoDoSig>" }`
  */
-export function buildLatestManifest({ version, releaseInfo, signatures }) {
+export function buildLatestManifest({ version, tagName, releaseInfo, signatures }) {
   const cleanVersion = version.replace(/^v/, "").trim();
   if (!cleanVersion) {
     throw new Error("A versão do manifesto latest.json não pode ser vazia.");
   }
+  const resolvedTag = (tagName ?? (version.trim().startsWith("v") ? version.trim() : `v${cleanVersion}`)).trim();
 
   const assets = releaseInfo?.assets ?? [];
   const assetUrlByName = new Map();
   for (const asset of assets) {
     if (asset?.name && asset?.url) {
-      assetUrlByName.set(asset.name, asset.url);
+      // Releases em modo --draft no GitHub podem expor temporariamente URLs "untagged-*";
+      // normalizamos para a tag definitiva antes de publicar a release.
+      const permanentUrl = asset.url.replace(
+        /\/releases\/download\/untagged-[^/]+\//,
+        `/releases/download/${encodeURIComponent(resolvedTag)}/`,
+      );
+      assetUrlByName.set(asset.name, permanentUrl);
     }
   }
 
@@ -158,11 +166,11 @@ const isDirectExecution =
   process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (isDirectExecution) {
-  const [assetsDir, releaseJsonPath, outputPath, versionArg] = process.argv.slice(2);
+  const [assetsDir, releaseJsonPath, outputPath, versionArg, tagArg] = process.argv.slice(2);
 
   if (!assetsDir || !releaseJsonPath || !outputPath || !versionArg) {
     console.error(
-      "Uso: node scripts/generate-latest-json.mjs <assets-dir> <release-info.json> <output-latest.json> <version>",
+      "Uso: node scripts/generate-latest-json.mjs <assets-dir> <release-info.json> <output-latest.json> <version> [tag]",
     );
     process.exit(1);
   }
@@ -171,6 +179,7 @@ if (isDirectExecution) {
   const signatures = collectSignatures(assetsDir);
   const manifest = buildLatestManifest({
     version: versionArg,
+    tagName: tagArg,
     releaseInfo,
     signatures,
   });
