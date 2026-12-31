@@ -89,7 +89,7 @@ describe("SSH client and settings persistence flow", () => {
     const serialized = JSON.stringify(sampleVault);
 
     invokeMock
-      .mockResolvedValueOnce(true) // ssh_file_exists("vault.json")
+      .mockResolvedValueOnce(true) // ssh_file_exists("nexus-vault.json")
       .mockResolvedValueOnce(serialized) // ssh_read_file
       .mockResolvedValueOnce(undefined); // disconnect_ssh
 
@@ -116,7 +116,7 @@ describe("SSH client and settings persistence flow", () => {
     invokeMock
       .mockRejectedValueOnce(new Error("Nenhuma sessão SSH ativa.")) // 1st ssh_file_exists fails
       .mockResolvedValueOnce(undefined) // connect_ssh reconnects
-      .mockResolvedValueOnce(true) // retry ssh_file_exists("vault.json")
+      .mockResolvedValueOnce(true) // retry ssh_file_exists("nexus-vault.json")
       .mockResolvedValueOnce(undefined); // ssh_write_file
 
     await expect(sshStorage.upload(sampleVault)).resolves.toBeUndefined();

@@ -750,7 +750,7 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
                   {hasVaultInCurrent && !selectedFolderPath && (
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-success">
                       <ShieldCheck className="h-3 w-3" />
-                      vault.json
+                      nexus-vault.json
                     </span>
                   )}
                 </div>

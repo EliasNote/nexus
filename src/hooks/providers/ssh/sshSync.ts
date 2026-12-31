@@ -129,7 +129,7 @@ async function withSshReconnect<T>(operation: () => Promise<T>): Promise<T> {
 }
 
 async function resolveVaultFilename(): Promise<string | null> {
-  for (const filename of ["vault.json", "nexus-vault.json"]) {
+  for (const filename of ["nexus-vault.json", "vault.json"]) {
     if (await invoke<boolean>("ssh_file_exists", { filename })) return filename;
   }
   return null;
@@ -154,7 +154,7 @@ export const sshStorage: VaultStorage = {
   async upload(vault: EncryptedVault): Promise<void> {
     try {
       await withSshReconnect(async () => {
-        const filename = (await resolveVaultFilename()) ?? "vault.json";
+        const filename = (await resolveVaultFilename()) ?? "nexus-vault.json";
         await invoke("ssh_write_file", { filename, content: JSON.stringify(vault) });
       });
       logger.info("SSH upload completed");
@@ -173,10 +173,10 @@ export const sshStorage: VaultStorage = {
     }
   },
 
-  async delete(filename: string = "vault.json"): Promise<void> {
+  async delete(filename: string = "nexus-vault.json"): Promise<void> {
     try {
       await withSshReconnect(async () => {
-        const target = filename === "vault.json" ? ((await resolveVaultFilename()) ?? filename) : filename;
+        const target = filename === "nexus-vault.json" ? ((await resolveVaultFilename()) ?? filename) : filename;
         await invoke("ssh_delete_file", { filename: target });
         logger.info("SSH file deleted:", target);
       });
