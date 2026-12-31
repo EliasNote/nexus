@@ -1,0 +1,254 @@
+import { create } from "zustand";
+import { isTauri } from "@tauri-apps/api/core";
+import { getVersion } from "@tauri-apps/api/app";
+import { check, type DownloadEvent, type Update } from "@tauri-apps/plugin-updater";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { open as shellOpen } from "@tauri-apps/plugin-shell";
+import { logger } from "@/utils/logger";
+
+export const GITHUB_RELEASES_URL = "https://github.com/EliasNote/nexus/releases/latest";
+
+export type UpdaterStatus =
+  | "idle"
+  | "checking"
+  | "available"
+  | "up-to-date"
+  | "downloading"
+  | "syncing"
+  | "installing"
+  | "error";
+
+interface CheckForUpdatesOptions {
+  silent?: boolean;
+  openModalIfAvailable?: boolean;
+}
+
+interface UpdaterState {
+  status: UpdaterStatus;
+  currentVersion: string | null;
+  availableUpdate: Update | null;
+  isModalOpen: boolean;
+  downloadedBytes: number;
+  totalBytes: number | null;
+  error: string | null;
+  errorSource: "check" | "install" | null;
+  hasCheckedOnStartup: boolean;
+
+  loadCurrentVersion: () => Promise<void>;
+  checkForUpdates: (options?: CheckForUpdatesOptions) => Promise<Update | null>;
+  installUpdate: (beforeInstall?: () => Promise<void>) => Promise<void>;
+  openModal: () => void;
+  dismissModal: () => void;
+  openReleasesPage: () => Promise<void>;
+  resetUpdaterState: () => void;
+}
+
+const BUSY_STATUSES: ReadonlySet<UpdaterStatus> = new Set([
+  "checking",
+  "downloading",
+  "syncing",
+  "installing",
+]);
+
+export const useUpdaterStore = create<UpdaterState>((set, get) => ({
+  status: "idle",
+  currentVersion: null,
+  availableUpdate: null,
+  isModalOpen: false,
+  downloadedBytes: 0,
+  totalBytes: null,
+  error: null,
+  errorSource: null,
+  hasCheckedOnStartup: false,
+
+  loadCurrentVersion: async () => {
+    if (!isTauri() || get().currentVersion) return;
+    try {
+      const version = await getVersion();
+      set({ currentVersion: version });
+    } catch (err) {
+      logger.warn("Não foi possível obter a versão atual do aplicativo", err);
+    }
+  },
+
+  checkForUpdates: async (options?: CheckForUpdatesOptions) => {
+    const silent = options?.silent ?? false;
+    const openModalIfAvailable = options?.openModalIfAvailable ?? true;
+
+    if (!isTauri()) return null;
+
+    const currentState = get();
+    if (BUSY_STATUSES.has(currentState.status)) {
+      return currentState.availableUpdate;
+    }
+
+    set({
+      status: "checking",
+      error: null,
+      errorSource: null,
+      ...(silent ? { hasCheckedOnStartup: true } : {}),
+    });
+
+    try {
+      if (!get().currentVersion) {
+        await get().loadCurrentVersion();
+      }
+
+      const update = await check();
+      const previousUpdate = get().availableUpdate;
+      if (previousUpdate && previousUpdate !== update) {
+        await previousUpdate.close().catch(() => {});
+      }
+
+      if (update) {
+        logger.info(`Nova versão disponível: v${update.version} (atual: v${update.currentVersion})`);
+        set({
+          availableUpdate: update,
+          currentVersion: update.currentVersion || get().currentVersion,
+          status: "available",
+          downloadedBytes: 0,
+          totalBytes: null,
+          error: null,
+          errorSource: null,
+          isModalOpen: openModalIfAvailable ? true : get().isModalOpen,
+        });
+        return update;
+      }
+
+      logger.debug("Aplicativo já está na versão mais recente");
+      set({
+        availableUpdate: null,
+        status: silent ? "idle" : "up-to-date",
+        downloadedBytes: 0,
+        totalBytes: null,
+        error: null,
+        errorSource: null,
+      });
+      return null;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err ?? "");
+      if (silent) {
+        logger.debug("Verificação silenciosa de atualização ignorada", err);
+        set({
+          status: get().availableUpdate ? "available" : "idle",
+          error: null,
+          errorSource: null,
+        });
+      } else {
+        logger.warn("Falha ao verificar atualizações", err);
+        set({
+          status: "error",
+          error: message,
+          errorSource: "check",
+        });
+      }
+      return null;
+    }
+  },
+
+  installUpdate: async (beforeInstall?: () => Promise<void>) => {
+    const update = get().availableUpdate;
+    if (!isTauri() || !update) return;
+
+    const currentStatus = get().status;
+    if (
+      currentStatus === "downloading" ||
+      currentStatus === "syncing" ||
+      currentStatus === "installing"
+    ) {
+      return;
+    }
+
+    set({
+      status: "downloading",
+      downloadedBytes: 0,
+      totalBytes: null,
+      error: null,
+      errorSource: null,
+      isModalOpen: true,
+    });
+
+    try {
+      let downloaded = 0;
+      await update.download((event: DownloadEvent) => {
+        if (event.event === "Started") {
+          downloaded = 0;
+          set({
+            totalBytes: event.data.contentLength ?? null,
+            downloadedBytes: 0,
+          });
+        } else if (event.event === "Progress") {
+          downloaded += event.data.chunkLength;
+          set({ downloadedBytes: downloaded });
+        }
+      });
+
+      if (beforeInstall) {
+        set({ status: "syncing" });
+        await beforeInstall();
+      }
+
+      set({ status: "installing" });
+      await update.install();
+      await relaunch();
+    } catch (err) {
+      logger.error("Falha ao baixar ou instalar atualização", err);
+      const message = err instanceof Error ? err.message : String(err ?? "");
+      set({
+        status: "error",
+        error: message,
+        errorSource: "install",
+      });
+    }
+  },
+
+  openModal: () => {
+    const state = get();
+    if (!state.availableUpdate) return;
+    set({
+      isModalOpen: true,
+      ...(state.errorSource === "install"
+        ? { status: "available", error: null, errorSource: null }
+        : {}),
+    });
+  },
+
+  dismissModal: () => {
+    const status = get().status;
+    if (status === "downloading" || status === "syncing" || status === "installing") {
+      return;
+    }
+    set({
+      isModalOpen: false,
+      ...(get().errorSource === "install"
+        ? { status: "available", error: null, errorSource: null }
+        : {}),
+    });
+  },
+
+  openReleasesPage: async () => {
+    try {
+      if (isTauri()) {
+        await shellOpen(GITHUB_RELEASES_URL);
+        return;
+      }
+    } catch (err) {
+      logger.error("Falha ao abrir página de releases pelo shell", err);
+    }
+    window.open(GITHUB_RELEASES_URL, "_blank", "noopener,noreferrer");
+  },
+
+  resetUpdaterState: () => {
+    set({
+      status: "idle",
+      currentVersion: null,
+      availableUpdate: null,
+      isModalOpen: false,
+      downloadedBytes: 0,
+      totalBytes: null,
+      error: null,
+      errorSource: null,
+      hasCheckedOnStartup: false,
+    });
+  },
+}));

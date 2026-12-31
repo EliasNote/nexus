@@ -270,7 +270,30 @@
     "finish": "Finish",
     "delete": "DELETE",
     "vaultPasswordRequired": "Enter the vault password",
-    "incorrectPassword": "Incorrect password"
+    "incorrectPassword": "Incorrect password",
+    "updates": "UPDATES"
+  },
+  "updater": {
+    "newVersionTitle": "New version available",
+    "newVersionDescription": "Nexus v{{version}} is ready to install. Would you like to update now?",
+    "releaseNotes": "What's new",
+    "downloading": "Downloading update...",
+    "savingBeforeRestart": "Saving pending changes...",
+    "installing": "Installing and restarting...",
+    "progressLabel": "Update progress",
+    "installError": "Could not install the update automatically.",
+    "downloadFromGithub": "Download manually from GitHub",
+    "later": "Later",
+    "updateNow": "Update now",
+    "tryAgain": "Try again",
+    "currentVersion": "Installed version: v{{version}}",
+    "checkForUpdates": "CHECK FOR UPDATES",
+    "checking": "Checking for updates...",
+    "upToDate": "You are already on the latest version.",
+    "checkHint": "Check GitHub Releases for new Nexus versions.",
+    "updateAvailableStatus": "New version v{{version}} available!",
+    "updateToVersion": "UPDATE TO v{{version}}",
+    "checkError": "Could not check for updates right now."
   },
   "directory": {
     "delete": "DELETE",

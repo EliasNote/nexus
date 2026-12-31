@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "nexus",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "identifier": "com.elias.nexus",
   "build": {
     "frontendDist": "../dist",
@@ -37,6 +37,14 @@
     ],
     "android": {
       "debugApplicationIdSuffix": ".debug"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc0ODFENDFEOTA0NDA5QTEKUldTaENVU1FIZFNCZEtKRUdRbkIwRHkwUjhBcFNicjR3NkJmaStJdjNtelU3K3NrdkJXOWlOSXkK",
+      "endpoints": [
+        "https://github.com/EliasNote/nexus/releases/latest/download/latest.json"
+      ]
     }
   }
 }

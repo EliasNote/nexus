@@ -7,6 +7,7 @@ import Dashboard from "./pages/Dashboard/Dashboard";
 import Home from "./pages/Home/Home";
 import Manual from "./pages/Manual/Manual";
 import { TitleBar } from "./desktop/TitleBar";
+import { UpdateModal } from "./desktop/UpdateModal";
 import { isTauri } from "@tauri-apps/api/core";
 import { logger } from "@/utils/logger";
 
@@ -40,6 +41,7 @@ function App() {
       {!isTauri() && <GoogleTokenWatcher />}
       <div className="flex h-screen flex-col overflow-hidden bg-canvas">
             {isTauri() && <TitleBar />}
+            {isTauri() && <UpdateModal />}
 
             <div className="min-h-0 flex-1">
               <Routes>
