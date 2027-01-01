@@ -14,6 +14,7 @@ import {
 import { SshContextMenu } from "./SshContextMenu";
 import type { SshEntry, SshFileAction } from "@/hooks/providers/ssh/sshFsTypes";
 import { useTranslation } from "react-i18next";
+import { SSH_VAULT_FILENAME } from "@/hooks/providers/ssh/sshSync";
 
 export interface SshFileGridProps {
   entries: SshEntry[];
@@ -39,48 +40,63 @@ export interface SshFileGridProps {
   emptyMessage?: string;
 }
 
+/** Tons de ícone: -400 no escuro, -600 no claro para manter contraste sobre fundo branco. */
+const ICON_TONE = {
+  amber: "text-amber-400 light:text-amber-600",
+  emerald: "text-emerald-400 light:text-emerald-600",
+  orange: "text-orange-400 light:text-orange-600",
+  purple: "text-purple-400 light:text-purple-600",
+  yellow: "text-yellow-400 light:text-yellow-600",
+  blue: "text-blue-400 light:text-blue-600",
+  red: "text-red-400 light:text-red-600",
+  pink: "text-pink-400 light:text-pink-600",
+  green: "text-green-400 light:text-green-600",
+} as const;
+
+const VAULT_BADGE_CLASS =
+  "border border-green-500/40 bg-green-500/15 px-1.5 py-0.5 text-[10px] font-bold text-success light:border-green-300 light:bg-green-50";
+
 const DEFAULT_FILE_ICONS: Record<string, React.ReactNode> = {
-  png: <Image className="h-4 w-4 text-emerald-400" />,
-  jpg: <Image className="h-4 w-4 text-emerald-400" />,
-  jpeg: <Image className="h-4 w-4 text-emerald-400" />,
-  gif: <Image className="h-4 w-4 text-emerald-400" />,
-  webp: <Image className="h-4 w-4 text-emerald-400" />,
-  svg: <Image className="h-4 w-4 text-orange-400" />,
-  mp4: <Video className="h-4 w-4 text-purple-400" />,
-  webm: <Video className="h-4 w-4 text-purple-400" />,
-  mov: <Video className="h-4 w-4 text-purple-400" />,
-  mkv: <Video className="h-4 w-4 text-purple-400" />,
-  mp3: <Music className="h-4 w-4 text-emerald-400" />,
-  wav: <Music className="h-4 w-4 text-emerald-400" />,
-  ogg: <Music className="h-4 w-4 text-emerald-400" />,
-  flac: <Music className="h-4 w-4 text-emerald-400" />,
-  js: <Code className="h-4 w-4 text-yellow-400" />,
-  ts: <Code className="h-4 w-4 text-blue-400" />,
-  jsx: <Code className="h-4 w-4 text-yellow-400" />,
-  tsx: <Code className="h-4 w-4 text-blue-400" />,
+  png: <Image className={`h-4 w-4 ${ICON_TONE.emerald}`} />,
+  jpg: <Image className={`h-4 w-4 ${ICON_TONE.emerald}`} />,
+  jpeg: <Image className={`h-4 w-4 ${ICON_TONE.emerald}`} />,
+  gif: <Image className={`h-4 w-4 ${ICON_TONE.emerald}`} />,
+  webp: <Image className={`h-4 w-4 ${ICON_TONE.emerald}`} />,
+  svg: <Image className={`h-4 w-4 ${ICON_TONE.orange}`} />,
+  mp4: <Video className={`h-4 w-4 ${ICON_TONE.purple}`} />,
+  webm: <Video className={`h-4 w-4 ${ICON_TONE.purple}`} />,
+  mov: <Video className={`h-4 w-4 ${ICON_TONE.purple}`} />,
+  mkv: <Video className={`h-4 w-4 ${ICON_TONE.purple}`} />,
+  mp3: <Music className={`h-4 w-4 ${ICON_TONE.emerald}`} />,
+  wav: <Music className={`h-4 w-4 ${ICON_TONE.emerald}`} />,
+  ogg: <Music className={`h-4 w-4 ${ICON_TONE.emerald}`} />,
+  flac: <Music className={`h-4 w-4 ${ICON_TONE.emerald}`} />,
+  js: <Code className={`h-4 w-4 ${ICON_TONE.yellow}`} />,
+  ts: <Code className={`h-4 w-4 ${ICON_TONE.blue}`} />,
+  jsx: <Code className={`h-4 w-4 ${ICON_TONE.yellow}`} />,
+  tsx: <Code className={`h-4 w-4 ${ICON_TONE.blue}`} />,
   json: <Code className="h-4 w-4 text-brand" />,
-  html: <Code className="h-4 w-4 text-red-400" />,
-  css: <Code className="h-4 w-4 text-pink-400" />,
-  py: <Code className="h-4 w-4 text-green-400" />,
-  rs: <Code className="h-4 w-4 text-orange-400" />,
-  sh: <Code className="h-4 w-4 text-green-400" />,
+  html: <Code className={`h-4 w-4 ${ICON_TONE.red}`} />,
+  css: <Code className={`h-4 w-4 ${ICON_TONE.pink}`} />,
+  py: <Code className={`h-4 w-4 ${ICON_TONE.green}`} />,
+  rs: <Code className={`h-4 w-4 ${ICON_TONE.orange}`} />,
+  sh: <Code className={`h-4 w-4 ${ICON_TONE.green}`} />,
   md: <FileText className="h-4 w-4 text-muted" />,
   txt: <FileText className="h-4 w-4 text-muted" />,
-  zip: <Archive className="h-4 w-4 text-red-400" />,
-  tar: <Archive className="h-4 w-4 text-red-400" />,
-  gz: <Archive className="h-4 w-4 text-red-400" />,
-  rar: <Archive className="h-4 w-4 text-red-400" />,
-  "7z": <Archive className="h-4 w-4 text-red-400" />,
-  pem: <Lock className="h-4 w-4 text-amber-400" />,
-  key: <Lock className="h-4 w-4 text-amber-400" />,
-  crt: <Lock className="h-4 w-4 text-amber-400" />,
-  pub: <Lock className="h-4 w-4 text-amber-400" />,
+  zip: <Archive className={`h-4 w-4 ${ICON_TONE.red}`} />,
+  tar: <Archive className={`h-4 w-4 ${ICON_TONE.red}`} />,
+  gz: <Archive className={`h-4 w-4 ${ICON_TONE.red}`} />,
+  rar: <Archive className={`h-4 w-4 ${ICON_TONE.red}`} />,
+  "7z": <Archive className={`h-4 w-4 ${ICON_TONE.red}`} />,
+  pem: <Lock className={`h-4 w-4 ${ICON_TONE.amber}`} />,
+  key: <Lock className={`h-4 w-4 ${ICON_TONE.amber}`} />,
+  crt: <Lock className={`h-4 w-4 ${ICON_TONE.amber}`} />,
+  pub: <Lock className={`h-4 w-4 ${ICON_TONE.amber}`} />,
 };
 
 export function isNexusVaultFile(entry: SshEntry): boolean {
   return (
-    !entry.is_dir &&
-    (entry.name === "vault.json" || entry.name === "nexus-vault.json")
+    !entry.is_dir && entry.name === SSH_VAULT_FILENAME
   );
 }
 
@@ -88,7 +104,7 @@ function getDefaultIcon(entry: SshEntry, large = false): React.ReactNode {
   const sizeClass = large ? "h-8 w-8" : "h-4 w-4";
 
   if (entry.is_dir) {
-    return <Folder className={`${sizeClass} text-amber-400`} />;
+    return <Folder className={`${sizeClass} ${ICON_TONE.amber}`} />;
   }
   if (isNexusVaultFile(entry)) {
     return <ShieldCheck className={`${sizeClass} text-success`} />;
@@ -332,7 +348,7 @@ export function SshFileGrid({
                         {entry.name}
                       </span>
                       {vaultMatch && (
-                        <span className="shrink-0 border border-green-500/40 bg-green-500/15 px-1.5 py-0.5 text-[10px] font-bold text-success">
+                        <span className={`shrink-0 ${VAULT_BADGE_CLASS}`}>
                           NEXUS
                         </span>
                       )}
@@ -382,7 +398,7 @@ export function SshFileGrid({
                       {entry.name}
                     </p>
                     {vaultMatch && (
-                      <span className="border border-green-500/40 bg-green-500/15 px-1.5 py-0.5 text-[10px] font-bold text-success">
+                      <span className={VAULT_BADGE_CLASS}>
                         NEXUS
                       </span>
                     )}

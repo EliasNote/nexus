@@ -178,11 +178,11 @@ export function SshFileToolbar({
             title={isEn ? "Show folders only" : "Mostrar somente pastas"}
             className={`flex h-8 cursor-pointer items-center gap-1.5 border px-2 text-xs transition-colors ${
               foldersOnly
-                ? "border-brand bg-brand/15 font-bold text-primary"
+                ? "border-brand bg-brand/15 font-bold text-primary light:bg-brand/10"
                 : "border-line-strong bg-surface text-muted hover:border-line-focus hover:text-primary"
             }`}
           >
-            <Folder className="h-3.5 w-3.5 text-amber-400" />
+            <Folder className="h-3.5 w-3.5 text-amber-400 light:text-amber-600" />
             <span className="hidden sm:inline">
               {isEn ? "Folders" : "Pastas"}
             </span>

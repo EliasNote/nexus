@@ -32,6 +32,9 @@
     --font-family-base: "JetBrains Mono", monospace;
 }
 
+/* Variante `light:` para ajustes pontuais de cores fixas no tema claro. */
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
 * {
     font-family: "JetBrains Mono", monospace;
 }
@@ -495,6 +498,28 @@ body { margin: 0; background: var(--canvas); color: var(--text-primary); }
 :root[data-theme="light"] .audit-credential-card[data-reused="true"] button:hover {
     background-color: #e4e4e7;
     border-color: #71717a;
+}
+
+/* Navegador de arquivos SSH: superficies claras no estilo explorador de arquivos. */
+:root[data-theme="light"] .ssh-browser-theme {
+    --canvas: #ffffff;
+    --surface-low: #f4f4f5;
+    --surface: #ffffff;
+    --surface-raised: #e4e4e7;
+    --surface-hover: #ebebef;
+    --selected: #dbeafe;
+    --text-primary: #18181b;
+    --text-secondary: #3f3f46;
+    --text-muted: #52525b;
+    --text-faint: #6b6b74;
+    --line: #e4e4e7;
+    --line-strong: #b4b4bd;
+    --line-focus: #71717a;
+}
+
+:root[data-theme="light"] .ssh-browser-theme input::placeholder {
+    color: var(--text-faint);
+    opacity: 1;
 }
 
 /* Emphasis is typographic; red is reserved for actual warnings. */

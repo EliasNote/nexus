@@ -734,14 +734,14 @@ export function SshFileBrowser({
   return (
     <div
       onKeyDown={handleContainerKeyDown}
-      className={`relative flex h-full flex-col overflow-hidden border border-line bg-canvas ${className}`}
+      className={`ssh-browser-theme relative flex h-full flex-col overflow-hidden border border-line bg-canvas ${className}`}
       style={{ height }}
       role="application"
       aria-label={isEn ? "SSH file browser" : "Navegador de arquivos SSH"}
     >
       {dialogState && (
         <div
-          className="absolute inset-0 z-30 flex items-center justify-center bg-black/65 p-4"
+          className="absolute inset-0 z-30 flex items-center justify-center bg-black/65 p-4 light:bg-zinc-900/30"
           role="dialog"
           aria-modal="true"
           onClick={closeDialog}
@@ -749,7 +749,7 @@ export function SshFileBrowser({
           <form
             onSubmit={(e) => void submitDialog(e)}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm border border-line-strong bg-surface p-4 text-primary shadow-2xl"
+            className="w-full max-w-sm border border-line-strong bg-surface p-4 text-primary shadow-2xl light:shadow-xl"
           >
             <div className="flex items-center gap-2">
               {dialogState.mode === "new_folder" && (
@@ -790,7 +790,7 @@ export function SshFileBrowser({
                       : `Deseja excluir permanentemente "${dialogState.entry.name}"?`}
                 </p>
                 {isNexusVaultFile(dialogState.entry) && (
-                  <p className="border border-red-500/40 bg-red-500/10 p-2 font-bold text-danger">
+                  <p className="border border-red-500/40 bg-red-500/10 p-2 font-bold text-danger light:border-red-200 light:bg-red-50">
                     {isEn
                       ? "Warning: this file is a Nexus vault."
                       : "Atenção: este arquivo é um cofre do Nexus."}
@@ -827,7 +827,7 @@ export function SshFileBrowser({
             )}
 
             {dialogError && (
-              <div className="mt-3 flex items-start gap-1.5 border border-red-500/40 bg-red-500/10 p-2 text-xs text-danger">
+              <div className="mt-3 flex items-start gap-1.5 border border-red-500/40 bg-red-500/10 p-2 text-xs text-danger light:border-red-200 light:bg-red-50">
                 <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>{dialogError}</span>
               </div>
@@ -874,7 +874,7 @@ export function SshFileBrowser({
       {showToolbar && <SshFileToolbar {...toolbarProps} />}
 
       {error && (
-        <div className="flex items-center justify-between gap-2 border-b border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs text-danger">
+        <div className="flex items-center justify-between gap-2 border-b border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs text-danger light:border-red-200 light:bg-red-50">
           <span className="truncate">{error}</span>
           {onError && (
             <button
@@ -889,7 +889,7 @@ export function SshFileBrowser({
       )}
 
       {showVaultBanner && hasVaultInCurrentDir && (
-        <div className="flex items-center gap-2 border-b border-green-500/30 bg-green-500/10 px-3 py-1.5 text-xs text-success">
+        <div className="flex items-center gap-2 border-b border-green-500/30 bg-green-500/10 px-3 py-1.5 text-xs text-success light:border-green-200 light:bg-green-50">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
           <span>
             {isEn
