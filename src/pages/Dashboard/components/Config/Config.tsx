@@ -1,7 +1,7 @@
 import { ThemeSelect } from "@/components/ThemeSelect";
 import { getCryptoService, useCloudStore } from "@/hooks/useCloudStore";
 import { AUTO_SAVE_INTERVAL_OPTIONS } from "@/utils/constants";
-import { AlertCircle, Check, CheckCircle2, ChevronDown, Download, ExternalLink, RefreshCw, Save, Settings, Trash2, Upload } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, ChevronDown, Download, ExternalLink, KeyRound, RefreshCw, Settings, Trash2, Upload, X } from "lucide-react";
 import { save, open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useState, useRef } from "react";
 import { Button } from "../Credential/components/Header/components/Button";
@@ -10,7 +10,7 @@ import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { isTauri } from "@tauri-apps/api/core";
 import { useStorageSync } from "@/hooks/useStorageSync";
 import { Input } from "../Credential/components/Input";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { BlueButton } from "@/pages/Home/components/BlueButton";
 import { GrayButton } from "@/pages/Home/components/GrayButton";
 import { Loading } from "@/components/Loading";
@@ -36,10 +36,18 @@ function getAutoSaveTitle(
 
 export const Config = () => {
   const { t } = useTranslation();
-  const { summaryVault, setSummaryVault, vault, setVault, setIsPendingSync, encryptedVault, setEncryptedVault } = useCloudStore.getState();
+  const summaryVault = useCloudStore((state) => state.summaryVault);
+  const setSummaryVault = useCloudStore((state) => state.setSummaryVault);
+  const vault = useCloudStore((state) => state.vault);
+  const setVault = useCloudStore((state) => state.setVault);
+  const setIsPendingSync = useCloudStore((state) => state.setIsPendingSync);
+  const setIsSaving = useCloudStore((state) => state.setIsSaving);
+  const encryptedVault = useCloudStore((state) => state.encryptedVault);
+  const setEncryptedVault = useCloudStore((state) => state.setEncryptedVault);
   const { remove, disconnect } = useStorageSync();
   const [isOpen, setIsOpen] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
+  const saveFeedbackTimerRef = useRef<number | null>(null);
   const [isDelete, setIsDelete] = useState(false);
   const [selectedOptionId, setSelectedOptionId] = useState<number>(
     AUTO_SAVE_INTERVAL_OPTIONS.findIndex((x) => x.value == summaryVault?.autoSaveInterval)
@@ -54,6 +62,12 @@ export const Config = () => {
   const [importVaultStep, setImportVaultStep] = useState<boolean>(false);
   const [deleteVaultStep, setDeleteVaultStep] = useState<boolean>(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [changePasswordSuccess, setChangePasswordSuccess] = useState(false);
   const isMouseDownOnBackdrop = useRef(false);
   const isDesktop = isTauri();
 
@@ -72,17 +86,46 @@ export const Config = () => {
     }
   }, [isDesktop, loadCurrentVersion]);
 
-  const toggleOption = (id: number) => setSelectedOptionId(id);
-  const onSave = async () => {
-    logger.debug("Iniciando atualizacao do intervalo de salvamento");
-    setIsSaving(true);
-    const selectedOption = AUTO_SAVE_INTERVAL_OPTIONS[selectedOptionId];
-    const updatedSummaryVault: VaultSummarizedData = { ...summaryVault!, autoSaveInterval: selectedOption.value };
+  useEffect(() => {
+    return () => {
+      if (saveFeedbackTimerRef.current !== null) {
+        window.clearTimeout(saveFeedbackTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleSelectAutoSave = async (index: number) => {
+    setIsOpen(false);
+    if (index === selectedOptionId) return;
+
+    setSelectedOptionId(index);
+    const selectedOption = AUTO_SAVE_INTERVAL_OPTIONS[index];
+    const { summaryVault: currentSummary, vault: currentVault } = useCloudStore.getState();
+    if (!selectedOption || !currentSummary || !currentVault) return;
+
+    logger.debug("Iniciando atualizacao automatica do intervalo de salvamento");
+    if (saveFeedbackTimerRef.current !== null) {
+      window.clearTimeout(saveFeedbackTimerRef.current);
+    }
+
+    const updatedSummaryVault: VaultSummarizedData = {
+      ...currentSummary,
+      autoSaveInterval: selectedOption.value,
+    };
     setSummaryVault(updatedSummaryVault);
-    setVault(await getCryptoService().updateVaultFromSummary(vault!, updatedSummaryVault))
-    logger.debug("Intervalo de salvamento atualizado");
-    setIsSaving(false);
+    const updatedVault = await getCryptoService().updateVaultFromSummary(
+      currentVault,
+      updatedSummaryVault,
+    );
+    setVault(updatedVault);
     setIsPendingSync(true);
+    logger.debug("Intervalo de salvamento atualizado");
+
+    setIsSaved(true);
+    saveFeedbackTimerRef.current = window.setTimeout(() => {
+      setIsSaved(false);
+      saveFeedbackTimerRef.current = null;
+    }, 1800);
   };
 
   const handleConfirmar = async () => {
@@ -231,6 +274,84 @@ export const Config = () => {
     }
   };
 
+  const closeChangePasswordModal = () => {
+    if (isChangingPassword) return;
+    setIsChangePasswordOpen(false);
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmNewPassword("");
+    setErrorContent(null);
+  };
+
+  const handleChangePassword = async () => {
+    if (isChangingPassword) return;
+
+    const { vault: currentVault, encryptedVault: currentEncryptedVault } =
+      useCloudStore.getState();
+
+    if (!currentVault || !currentEncryptedVault) {
+      setErrorContent(t("settings.vaultNotFound"));
+      return;
+    }
+
+    if (!currentPassword || !newPassword.trim() || !confirmNewPassword.trim()) {
+      setErrorContent(t("settings.allFieldsRequired"));
+      return;
+    }
+
+    if (newPassword !== confirmNewPassword) {
+      setErrorContent(t("settings.passwordsDoNotMatch"));
+      return;
+    }
+
+    setErrorContent(null);
+    setChangePasswordSuccess(false);
+    setIsChangingPassword(true);
+    setIsSaving(true);
+
+    try {
+      let newEncryptedVault: EncryptedVault;
+      try {
+        newEncryptedVault = await getCryptoService().changeMasterPassword(
+          currentEncryptedVault,
+          currentPassword,
+          newPassword,
+          currentVault,
+        );
+      } catch (e) {
+        logger.error("Falha ao validar/alterar senha mestra", e);
+        setErrorContent(t("settings.incorrectPassword"));
+        return;
+      }
+
+      try {
+        await upload(newEncryptedVault);
+      } catch (e) {
+        logger.error("Falha ao atualizar vault no armazenamento em nuvem", e);
+        setErrorContent(t("settings.failedToUpdateVault"));
+        return;
+      }
+
+      setEncryptedVault(newEncryptedVault);
+      setIsPendingSync(false);
+      setChangePasswordSuccess(true);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmNewPassword("");
+
+      window.setTimeout(() => {
+        setIsChangePasswordOpen(false);
+      }, 1200);
+
+      window.setTimeout(() => {
+        setChangePasswordSuccess(false);
+      }, 4500);
+    } finally {
+      setIsChangingPassword(false);
+      setIsSaving(false);
+    }
+  };
+
   return (
     <section className="flex flex-col items-center w-full h-full overflow-y-auto p-7 text-primary">
       <div className="flex items-center flex-col max-w-[700px] w-full gap-10">
@@ -327,59 +448,92 @@ export const Config = () => {
             </div>
           </div>
         )}
-        <div className="flex flex-col gap-4 w-full items-center">
-          <div className="w-full">
-            <div className="relative flex flex-col w-full gap-2">
+        <div className="flex flex-col gap-2 w-full">
+          <div className="relative flex flex-col w-full gap-2">
+            <div className="flex items-center justify-between">
               <h3 className="font-bold border-l-4 border-brand pl-2">{t("settings.autoSave")}</h3>
-              <button
-                onClick={() => setIsOpen(!isOpen)}
-                className={`flex items-center justify-between bg-surface border ${isOpen ? "border-line-focus" : "border-line"} h-[45px] w-full px-3 cursor-pointer transition-colors`}
-              >
-                <span>{getAutoSaveTitle(AUTO_SAVE_INTERVAL_OPTIONS[selectedOptionId]?.value, t)}</span>
-                <ChevronDown
-                  size={18}
-                  className={`text-muted transition-transform ${isOpen ? "rotate-180" : ""}`}
-                />
-              </button>
-              {isOpen && (
-                <div className="absolute top-[70px] left-0 w-full bg-surface border border-line-strong z-50 shadow-2xl max-h-[200px] overflow-y-auto">
-                  {AUTO_SAVE_INTERVAL_OPTIONS.map((option, index) => (
-                    <div
-                      key={option.value}
-                      onClick={() => {
-                        toggleOption(index)
-                        setIsOpen(false);
-
-                      }}
-                      className="flex items-center justify-between px-4 py-2 hover:bg-surface-raised cursor-pointer text-sm text-secondary transition-colors"
-                    >
-                      <span>{getAutoSaveTitle(option.value, t)}</span>
-                      {selectedOptionId === option.value && (
-                        <Check size={16} className="text-brand" />
-                      )}
-                    </div>
-                  ))}
-                </div>
+              <AnimatePresence>
+                {isSaved && (
+                  <motion.span
+                    role="status"
+                    initial={{ opacity: 0, y: 2 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -2 }}
+                    transition={{ duration: 0.15 }}
+                    className="flex items-center gap-1 text-xs font-bold text-success"
+                  >
+                    <CheckCircle2 size={14} aria-hidden="true" />
+                    {t("settings.saved")}
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsOpen(!isOpen)}
+              className={`flex items-center justify-between bg-surface border ${isOpen ? "border-line-focus" : "border-line"} h-[45px] w-full px-3 cursor-pointer transition-colors`}
+            >
+              <span>{getAutoSaveTitle(AUTO_SAVE_INTERVAL_OPTIONS[selectedOptionId]?.value, t)}</span>
+              <ChevronDown
+                size={18}
+                className={`text-muted transition-transform ${isOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+            {isOpen && (
+              <div className="absolute top-[70px] left-0 w-full bg-surface border border-line-strong z-50 shadow-2xl max-h-[200px] overflow-y-auto">
+                {AUTO_SAVE_INTERVAL_OPTIONS.map((option, index) => (
+                  <div
+                    key={option.value}
+                    onClick={() => {
+                      void handleSelectAutoSave(index);
+                    }}
+                    className="flex items-center justify-between px-4 py-2 hover:bg-surface-raised cursor-pointer text-sm text-secondary transition-colors"
+                  >
+                    <span>{getAutoSaveTitle(option.value, t)}</span>
+                    {selectedOptionId === index && (
+                      <Check size={16} className="text-brand" />
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="w-full flex flex-col gap-3">
+          <h3 className="font-bold border-l-4 border-brand pl-2">{t("settings.masterPasswordSection")}</h3>
+          <div className="flex flex-col gap-3 border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-1">
+              <span className="text-sm font-bold text-primary">
+                {t("settings.changePasswordTitle")}
+              </span>
+              {changePasswordSuccess && !isChangePasswordOpen ? (
+                <motion.span
+                  role="status"
+                  initial={{ opacity: 0, y: -2 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="flex items-center gap-1.5 text-xs font-semibold text-success"
+                >
+                  <CheckCircle2 size={14} className="shrink-0" aria-hidden="true" />
+                  {t("settings.passwordUpdatedSuccess")}
+                </motion.span>
+              ) : (
+                <span className="text-xs text-muted">
+                  {t("settings.changePasswordHint")}
+                </span>
               )}
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                setErrorContent(null);
+                setChangePasswordSuccess(false);
+                setIsChangePasswordOpen(true);
+              }}
+              className="flex shrink-0 cursor-pointer items-center justify-center gap-2 border border-line-strong bg-surface-raised px-4 py-2.5 text-xs font-bold text-primary transition-colors hover:bg-surface-active"
+            >
+              {t("settings.changePasswordButton")}
+            </button>
           </div>
-          {isSaving ?
-            <Button
-              iconsSize={18}
-              icon={Save}
-              disabled={true}
-              color="border-brand text-brand hover:bg-brand w-fit"
-              label={t("settings.saving")}
-            />
-            :
-            <Button
-              iconsSize={18}
-              icon={Save}
-              onClick={onSave}
-              color="border-brand text-brand hover:bg-brand w-fit"
-              label={t("settings.save")}
-            />
-          }
         </div>
         <div className="w-full flex flex-col gap-2">
           <h3 className="font-bold border-l-4 border-brand pl-2">{t("settings.exportImport")}</h3>
@@ -536,6 +690,149 @@ export const Config = () => {
               </div>
             </div>
           )}
+        </div>
+      )}
+      {isChangePasswordOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeChangePasswordModal();
+          }}
+        >
+          <motion.section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="change-master-password-title"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.15 }}
+            className="w-full max-w-lg border border-line-strong bg-surface p-5 text-primary shadow-2xl sm:p-6"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center border border-brand bg-brand text-white shadow-sm">
+                <KeyRound size={21} aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 id="change-master-password-title" className="text-lg font-bold">
+                  {t("settings.changePasswordTitle")}
+                </h2>
+                <p className="mt-1 text-sm leading-relaxed text-secondary">
+                  {t("settings.changePasswordModalDescription")}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label={t("settings.cancel")}
+                disabled={isChangingPassword}
+                onClick={closeChangePasswordModal}
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center border border-line bg-surface-raised text-secondary transition-colors hover:bg-surface-active hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            {isChangingPassword ? (
+              <motion.div
+                role="status"
+                aria-live="polite"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="my-8 flex flex-col items-center justify-center gap-3 py-4"
+              >
+                <img
+                  src="/loading.webp"
+                  className="h-14 w-14 object-contain"
+                  alt=""
+                />
+                <p className="text-sm font-bold text-secondary">
+                  {t("settings.savingNewPassword")}
+                </p>
+              </motion.div>
+            ) : changePasswordSuccess ? (
+              <motion.div
+                role="status"
+                aria-live="polite"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="my-8 flex flex-col items-center justify-center gap-2.5 py-4 text-center"
+              >
+                <motion.div
+                  initial={{ scale: 0.6, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ type: "spring", stiffness: 320, damping: 20 }}
+                  className="flex h-12 w-12 items-center justify-center border border-success/40 bg-success/10 text-success"
+                >
+                  <CheckCircle2 size={26} aria-hidden="true" />
+                </motion.div>
+                <p className="text-sm font-bold text-success">
+                  {t("settings.passwordUpdatedSuccess")}
+                </p>
+              </motion.div>
+            ) : (
+              <>
+                <div className="mt-5 flex w-full flex-col gap-3">
+                  <div className="w-full">
+                    <p className="text-sm font-bold mb-[-1px]">{t("settings.currentPasswordLabel")}</p>
+                    <Input
+                      autoFocus={true}
+                      isPasswordIcon={true}
+                      value={currentPassword}
+                      onChange={(val) => {
+                        setCurrentPassword(val);
+                        if (errorContent) setErrorContent(null);
+                      }}
+                    />
+                  </div>
+                  <div className="w-full">
+                    <p className="text-sm font-bold mb-[-1px]">{t("settings.newPasswordLabel")}</p>
+                    <Input
+                      isPasswordIcon={true}
+                      value={newPassword}
+                      onChange={(val) => {
+                        setNewPassword(val);
+                        if (errorContent) setErrorContent(null);
+                      }}
+                    />
+                  </div>
+                  <div className="w-full">
+                    <p className="text-sm font-bold mb-[-1px]">{t("settings.confirmNewPasswordLabel")}</p>
+                    <Input
+                      isPasswordIcon={true}
+                      value={confirmNewPassword}
+                      onChange={(val) => {
+                        setConfirmNewPassword(val);
+                        if (errorContent) setErrorContent(null);
+                      }}
+                      errorContent={
+                        confirmNewPassword.trim() !== "" && newPassword !== confirmNewPassword
+                          ? t("settings.passwordsDoNotMatch")
+                          : null
+                      }
+                    />
+                  </div>
+                </div>
+
+                {errorContent && (
+                  <p role="alert" className="mt-3 text-sm text-danger">
+                    {errorContent}
+                  </p>
+                )}
+
+                <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  <GrayButton
+                    text={t("settings.cancel")}
+                    onClick={closeChangePasswordModal}
+                    className="w-full px-4 py-2.5 sm:w-fit"
+                  />
+                  <BlueButton
+                    text={t("settings.saveNewPassword")}
+                    onClick={() => void handleChangePassword()}
+                    className="w-full px-4 py-2.5 sm:w-fit"
+                  />
+                </div>
+              </>
+            )}
+          </motion.section>
         </div>
       )}
     </section>

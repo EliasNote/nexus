@@ -125,7 +125,7 @@ export const Button = ({
             className={`font-medium truncate ${isSelected ? "text-primary" : isSyncButtonAllowed ? "text-secondary group-hover:text-navigation-accent" : "text-secondary group-hover:text-primary"}`}
           >
             {isDirectory && `/`}
-            {titleText}
+            {title}
           </span>
         )}
       </div>
@@ -153,6 +153,7 @@ export const Button = ({
                 type="button"
                 className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-secondary hover:bg-surface-raised hover:text-primary cursor-pointer"
                 onClick={() => {
+                  setTitleText(title);
                   setIsMenuOpen(false);
                   setIsRenameDirectory(true);
                 }}

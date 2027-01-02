@@ -45,6 +45,7 @@ const tauriMocks = vi.hoisted(() => {
 
 vi.mock("@tauri-apps/api/core", () => ({
   isTauri: tauriMocks.isTauri,
+  invoke: vi.fn(async () => null),
 }));
 
 vi.mock("@tauri-apps/api/app", () => ({

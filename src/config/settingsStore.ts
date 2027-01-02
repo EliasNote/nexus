@@ -1,14 +1,29 @@
-import { LazyStore } from "@tauri-apps/plugin-store";
+import type { LazyStore } from "@tauri-apps/plugin-store";
 import type { PersistedStorageProvider } from "@/hooks/providers/registry";
 import type { SSHConfig } from "@/hooks/types";
-import { invoke } from "@tauri-apps/api/core";
+import type { ThemePreference } from "@/config/themeStore";
+import type { AppLanguage } from "@/i18n";
 
-const store = new LazyStore("settings.json");
+let storePromise: Promise<LazyStore> | null = null;
+
+function getStore(): Promise<LazyStore> {
+  storePromise ??= import("@tauri-apps/plugin-store").then(
+    ({ LazyStore }) => new LazyStore("settings.json"),
+  );
+  return storePromise;
+}
 
 export type SavedSettings = {
   provider: PersistedStorageProvider;
   vaultPath?: string;
   config?: SSHConfig;
+  theme?: ThemePreference;
+  language?: AppLanguage;
+};
+
+export type SavedPreferences = {
+  theme?: ThemePreference;
+  language?: AppLanguage;
 };
 
 function normalizePort(port: string): string {
@@ -23,6 +38,7 @@ export async function saveSettings(
   vaultPath: string | null,
   config: SSHConfig | null,
 ): Promise<void> {
+  const store = await getStore();
   const previousProvider = await store.get<SavedSettings["provider"]>("provider");
   const previousConfig = await store.get<SSHConfig>("config");
   const identityChanged = Boolean(
@@ -33,6 +49,7 @@ export async function saveSettings(
         previousConfig.username.trim() !== config.username.trim()),
   );
   if (previousProvider === "ssh") {
+    const { invoke } = await import("@tauri-apps/api/core");
     if (provider !== "ssh") {
       await invoke("disconnect_ssh").catch(() => {});
     }
@@ -62,10 +79,44 @@ export async function saveSettings(
   await store.save();
 }
 
+export async function saveThemeSetting(theme: ThemePreference): Promise<void> {
+  const store = await getStore();
+  await store.set("theme", theme);
+  await store.save();
+}
+
+export async function saveLanguageSetting(language: AppLanguage): Promise<void> {
+  const store = await getStore();
+  await store.set("language", language);
+  await store.save();
+}
+
+export async function loadPreferences(): Promise<SavedPreferences> {
+  const store = await getStore();
+  const rawTheme = await store.get<string>("theme");
+  const rawLanguage = await store.get<string>("language");
+
+  const theme: ThemePreference | undefined =
+    rawTheme === "light" || rawTheme === "dark" || rawTheme === "system"
+      ? rawTheme
+      : undefined;
+  const language: AppLanguage | undefined =
+    rawLanguage === "pt-BR" || rawLanguage === "en-US"
+      ? rawLanguage
+      : undefined;
+
+  return {
+    ...(theme ? { theme } : {}),
+    ...(language ? { language } : {}),
+  };
+}
+
 export async function loadSettings(): Promise<SavedSettings | null> {
+  const store = await getStore();
   const vaultPath = await store.get<string>("vaultPath");
   const provider = await store.get<SavedSettings["provider"]>("provider");
   const config = await store.get<SSHConfig>("config");
+  const preferences = await loadPreferences();
 
   if (!provider) return null;
 
@@ -77,5 +128,6 @@ export async function loadSettings(): Promise<SavedSettings | null> {
     vaultPath: vaultPath || undefined,
     provider,
     config,
+    ...preferences,
   };
 }
