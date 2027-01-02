@@ -111,6 +111,12 @@ describe("SSH client and settings persistence flow", () => {
 
     const downloaded = await sshStorage.download();
     expect(downloaded).toEqual(sampleVault);
+    expect(invokeMock).toHaveBeenNthCalledWith(1, "ssh_file_exists", {
+      filename: "nexus-vault.json",
+    });
+    expect(invokeMock).toHaveBeenNthCalledWith(2, "ssh_read_file", {
+      filename: "nexus-vault.json",
+    });
 
     const loggedText = infoSpy.mock.calls.flat().join(" ");
     expect(loggedText).not.toContain(sampleVault.vault.ciphertext);
@@ -130,18 +136,20 @@ describe("SSH client and settings persistence flow", () => {
     invokeMock.mockClear();
 
     invokeMock
-      .mockRejectedValueOnce(new Error("Nenhuma sessão SSH ativa.")) // 1st ssh_file_exists fails
+      .mockRejectedValueOnce(new Error("Nenhuma sessão SSH ativa.")) // 1st ssh_write_file fails
       .mockResolvedValueOnce(undefined) // connect_ssh reconnects
-      .mockResolvedValueOnce(true) // retry ssh_file_exists("nexus-vault.json")
-      .mockResolvedValueOnce(undefined); // ssh_write_file
+      .mockResolvedValueOnce(undefined); // retry ssh_write_file
 
     await expect(sshStorage.upload(sampleVault)).resolves.toBeUndefined();
     expect(invokeMock.mock.calls.map((c) => c[0])).toEqual([
-      "ssh_file_exists",
+      "ssh_write_file",
       "connect_ssh",
-      "ssh_file_exists",
       "ssh_write_file",
     ]);
+    expect(invokeMock).toHaveBeenLastCalledWith("ssh_write_file", {
+      filename: "nexus-vault.json",
+      content: JSON.stringify(sampleVault),
+    });
   });
 
   it("does not retry destructive or security-blocked SSH errors", async () => {
@@ -154,18 +162,16 @@ describe("SSH client and settings persistence flow", () => {
     });
     invokeMock.mockClear();
 
-    invokeMock
-      .mockResolvedValueOnce(true) // ssh_file_exists
-      .mockRejectedValueOnce(
-        new Error(
-          "Não foi possível confirmar a gravação do cofre. Verifique a versão remota antes de tentar novamente.",
-        ),
-      );
+    invokeMock.mockRejectedValueOnce(
+      new Error(
+        "Não foi possível confirmar a gravação do cofre. Verifique a versão remota antes de tentar novamente.",
+      ),
+    );
 
     await expect(sshStorage.upload(sampleVault)).rejects.toThrow(
       "Não foi possível confirmar a gravação do cofre",
     );
-    expect(invokeMock.mock.calls.map((c) => c[0])).toEqual(["ssh_file_exists", "ssh_write_file"]);
+    expect(invokeMock.mock.calls.map((c) => c[0])).toEqual(["ssh_write_file"]);
   });
 
   it("normalizes port in identityChanged, strips secrets from settings.json, and disconnects when switching provider", async () => {

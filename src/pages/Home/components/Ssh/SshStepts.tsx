@@ -575,7 +575,7 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
     <div className="home-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
       <div
         className={`home-neutral-surface flex w-full flex-col overflow-hidden border border-line bg-surface-low text-primary shadow-2xl ${
-          step === "browser" ? "h-[min(640px,88vh)] max-w-4xl" : "max-w-md"
+          step === "browser" ? "ssh-browser-theme h-[min(640px,88vh)] max-w-4xl light:shadow-xl" : "max-w-md"
         }`}
       >
         {changedHostKeyFingerprint && (
@@ -886,7 +886,7 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
             </div>
 
             {/* Rodapé estilo File Picker do Chrome */}
-            <div className="flex shrink-0 flex-col gap-3 border-t border-line bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex shrink-0 flex-col gap-3 border-t border-line bg-surface px-4 py-3 light:bg-surface-low sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-faint">
@@ -916,7 +916,7 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
                   type="button"
                   onClick={handleCancelClose}
                   disabled={isApplyingFolder}
-                  className="cursor-pointer border border-line-strong bg-surface-low px-3.5 py-2 text-xs font-bold text-secondary transition-colors hover:border-line-focus hover:bg-surface-raised hover:text-primary disabled:opacity-50"
+                  className="cursor-pointer border border-line-strong bg-surface-low px-3.5 py-2 text-xs font-bold text-secondary transition-colors hover:border-line-focus hover:bg-surface-raised hover:text-primary disabled:opacity-50 light:bg-surface"
                 >
                   {t("dashboard.cancel")}
                 </button>
@@ -928,7 +928,7 @@ export const SshSteps = ({ onClose }: { onClose?: () => void }) => {
                         type="button"
                         onClick={() => void confirmAndSaveFolder(browserPath)}
                         disabled={isApplyingFolder || browserLoading}
-                        className="cursor-pointer border border-line-strong bg-surface-low px-3.5 py-2 text-xs font-bold text-primary transition-colors hover:border-line-focus hover:bg-surface-raised disabled:cursor-not-allowed disabled:opacity-50"
+                        className="cursor-pointer border border-line-strong bg-surface-low px-3.5 py-2 text-xs font-bold text-primary transition-colors hover:border-line-focus hover:bg-surface-raised disabled:cursor-not-allowed disabled:opacity-50 light:bg-surface"
                       >
                         {t("ssh.useThisFolder")}
                       </button>

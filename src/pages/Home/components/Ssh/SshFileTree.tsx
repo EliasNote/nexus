@@ -169,9 +169,9 @@ function TreeNodeComponent({
 
           <span className="shrink-0">
             {isExpanded ? (
-              <FolderOpen className="h-3.5 w-3.5 text-amber-400" />
+              <FolderOpen className="h-3.5 w-3.5 text-amber-400 light:text-amber-600" />
             ) : (
-              <Folder className="h-3.5 w-3.5 text-amber-400" />
+              <Folder className="h-3.5 w-3.5 text-amber-400 light:text-amber-600" />
             )}
           </span>
 

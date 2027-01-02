@@ -180,21 +180,22 @@ async function withSshReconnect<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
-async function resolveVaultFilename(): Promise<string | null> {
-  for (const filename of ["nexus-vault.json", "vault.json"]) {
-    if (await invoke<boolean>("ssh_file_exists", { filename })) return filename;
-  }
-  return null;
+/** Nome padrao do cofre, igual aos demais provedores (local, Drive, Git). */
+export const SSH_VAULT_FILENAME = "nexus-vault.json";
+
+async function vaultFileExists(): Promise<boolean> {
+  return await invoke<boolean>("ssh_file_exists", { filename: SSH_VAULT_FILENAME });
 }
 
 export const sshStorage: VaultStorage = {
   async download(): Promise<EncryptedVault> {
     try {
       return await withSshReconnect(async () => {
-        const filename = await resolveVaultFilename();
-        if (!filename) throw new Error("Nenhum cofre foi encontrado na pasta SSH configurada.");
-        const result = await invoke("ssh_read_file", { filename });
-        logger.info("SSH download completed:", filename);
+        if (!(await vaultFileExists())) {
+          throw new Error("Nenhum cofre foi encontrado na pasta SSH configurada.");
+        }
+        const result = await invoke("ssh_read_file", { filename: SSH_VAULT_FILENAME });
+        logger.info("SSH download completed:", SSH_VAULT_FILENAME);
         return JSON.parse(result as string) as EncryptedVault;
       });
     } catch (error) {
@@ -206,8 +207,10 @@ export const sshStorage: VaultStorage = {
   async upload(vault: EncryptedVault): Promise<void> {
     try {
       await withSshReconnect(async () => {
-        const filename = (await resolveVaultFilename()) ?? "nexus-vault.json";
-        await invoke("ssh_write_file", { filename, content: JSON.stringify(vault) });
+        await invoke("ssh_write_file", {
+          filename: SSH_VAULT_FILENAME,
+          content: JSON.stringify(vault),
+        });
       });
       logger.info("SSH upload completed");
     } catch (error) {
@@ -218,19 +221,18 @@ export const sshStorage: VaultStorage = {
 
   async exists(): Promise<boolean> {
     try {
-      return await withSshReconnect(async () => (await resolveVaultFilename()) !== null);
+      return await withSshReconnect(vaultFileExists);
     } catch (error) {
       logger.error("Erro no exists SSH", error);
       throw error;
     }
   },
 
-  async delete(filename: string = "nexus-vault.json"): Promise<void> {
+  async delete(filename: string = SSH_VAULT_FILENAME): Promise<void> {
     try {
       await withSshReconnect(async () => {
-        const target = filename === "nexus-vault.json" ? ((await resolveVaultFilename()) ?? filename) : filename;
-        await invoke("ssh_delete_file", { filename: target });
-        logger.info("SSH file deleted:", target);
+        await invoke("ssh_delete_file", { filename });
+        logger.info("SSH file deleted:", filename);
       });
     } catch (error) {
       logger.error("Erro no delete SSH", error);

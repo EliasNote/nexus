@@ -13,10 +13,11 @@ describe("LanguageSelect", () => {
     const user = userEvent.setup();
     render(<LanguageSelect />);
 
-    await user.selectOptions(screen.getByRole("combobox", { name: "Idioma" }), "en-US");
+    await user.click(screen.getByRole("button", { name: "Idioma" }));
+    await user.click(screen.getByRole("option", { name: "en-US" }));
 
     await waitFor(() => {
-      expect(screen.getByRole("combobox", { name: "Language" })).toHaveValue("en-US");
+      expect(screen.getByRole("button", { name: "Language" })).toHaveTextContent("en-US");
     });
     expect(document.documentElement.lang).toBe("en-US");
     expect(localStorage.getItem("nexus-language")).toBe("en-US");

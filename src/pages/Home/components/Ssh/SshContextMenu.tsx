@@ -192,7 +192,7 @@ export function SshContextMenu({
       {isOpen && (
         <div
           ref={menuRef}
-          className="fixed z-[100] w-56 border border-line-strong bg-surface py-1 text-primary shadow-2xl"
+          className="fixed z-[100] w-56 border border-line-strong bg-surface py-1 text-primary shadow-2xl light:shadow-lg"
           style={{ left: position.x, top: position.y }}
           role="menu"
           aria-orientation="vertical"
@@ -216,7 +216,7 @@ export function SshContextMenu({
                       isDisabled
                         ? "cursor-not-allowed opacity-40"
                         : config.danger
-                          ? "text-danger hover:bg-red-alert hover:text-white"
+                          ? "text-danger hover:bg-red-alert hover:text-white light:hover:bg-red-50 light:hover:text-red-700"
                           : "text-secondary hover:bg-surface-raised hover:text-primary"
                     }`}
                     role="menuitem"
