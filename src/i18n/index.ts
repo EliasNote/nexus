@@ -1,11 +1,17 @@
+import { isTauri } from "@tauri-apps/api/core";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import { loadPreferences, saveLanguageSetting } from "@/config/settingsStore";
 import enUS from "./locales/en-US.json";
 import ptBR from "./locales/pt-BR.json";
 
 export const supportedLanguages = ["pt-BR", "en-US"] as const;
 export type AppLanguage = (typeof supportedLanguages)[number];
 const languageStorageKey = "nexus-language";
+
+function normalizeLanguage(language: string): AppLanguage {
+  return language.startsWith("en") ? "en-US" : "pt-BR";
+}
 
 function getInitialLanguage(): AppLanguage {
   try {
@@ -28,8 +34,8 @@ void i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
 });
 
-function persistLanguage(language: string) {
-  const appLanguage = language.startsWith("en") ? "en-US" : "pt-BR";
+function persistLocalLanguage(language: string): AppLanguage {
+  const appLanguage = normalizeLanguage(language);
   if (typeof document !== "undefined") {
     document.documentElement.lang = appLanguage;
   }
@@ -38,10 +44,32 @@ function persistLanguage(language: string) {
   } catch {
     // The selected language remains active for the current session.
   }
+  return appLanguage;
 }
 
-i18n.on("languageChanged", persistLanguage);
-persistLanguage(i18n.language);
+i18n.on("languageChanged", (language) => {
+  const appLanguage = persistLocalLanguage(language);
+  if (typeof isTauri === "function" && isTauri()) {
+    void saveLanguageSetting(appLanguage).catch(() => {});
+  }
+});
+persistLocalLanguage(i18n.language);
+
+if (typeof isTauri === "function" && isTauri()) {
+  void loadPreferences()
+    .then(async ({ language }) => {
+      if (language) {
+        persistLocalLanguage(language);
+        if (normalizeLanguage(i18n.resolvedLanguage ?? i18n.language) !== language) {
+          await i18n.changeLanguage(language);
+        }
+      } else {
+        const current = normalizeLanguage(i18n.resolvedLanguage ?? i18n.language);
+        await saveLanguageSetting(current);
+      }
+    })
+    .catch(() => {});
+}
 
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (event) => {

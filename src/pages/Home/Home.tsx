@@ -63,9 +63,9 @@ export const Home = () => {
   const [recoveryPhrase, setRecoveryPhrase] = useState<string | null>(null);
   const [recoveryPhraseCopied, setRecoveryPhraseCopied] = useState(false);
   const [recoveryPhraseCopyError, setRecoveryPhraseCopyError] = useState(false);
-  const [language, setLanguage] = useState(() =>
-    (i18n.resolvedLanguage ?? i18n.language).startsWith("en") ? "en-US" : "pt-BR",
-  );
+  const language = (i18n.resolvedLanguage ?? i18n.language).startsWith("en")
+    ? "en-US"
+    : "pt-BR";
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [isNewPasswordScreen, setIsNewPasswordScreen] = useState(false);
@@ -242,7 +242,7 @@ export const Home = () => {
       const {
         vault: newVault,
         encryptedVault: newEncryptedVault,
-        recoveryPhrase: newRecoveryPhrase,
+        recoveryPhrase: newRecoveryPhrase, 
       } = await getCryptoService().setupInitialVault(
         newPassword,
         language,
@@ -377,7 +377,7 @@ export const Home = () => {
     <div className="nexus-home relative h-full overflow-hidden text-primary">
       <NexusLetterBinaryBg glitchSpeed={25} theme="auto" />
       <div className="absolute right-5 top-5 z-20 flex items-center gap-2">
-        <LanguageSelect setLanguage={setLanguage} />
+        <LanguageSelect />
         <button
           type="button"
           aria-label={themeLabel}

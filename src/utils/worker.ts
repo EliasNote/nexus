@@ -183,10 +183,10 @@ const decrypt = async (pass: CryptoKey | null, data: EncryptedData): Promise<str
   return new TextDecoder().decode(decryptedBuffer);
 };
 
-const unwrapDek = async (
+const unwrapRawDek = async (
   kek: CryptoKey,
   encryptedDek: EncryptedData,
-): Promise<CryptoKey> => {
+): Promise<CryptoBytes> => {
   const iv = base64ToUint8Array(encryptedDek.iv);
   const ciphertext = base64ToUint8Array(encryptedDek.ciphertext);
   const tag = base64ToUint8Array(encryptedDek.tag);
@@ -201,13 +201,25 @@ const unwrapDek = async (
     combined,
   );
 
-  return crypto.subtle.importKey(
-    "raw",
-    rawDek,
-    { name: "AES-GCM" },
-    false,
-    ["encrypt", "decrypt"],
-  );
+  return bytesFromBuffer(rawDek);
+};
+
+const unwrapDek = async (
+  kek: CryptoKey,
+  encryptedDek: EncryptedData,
+): Promise<CryptoKey> => {
+  const rawDek = await unwrapRawDek(kek, encryptedDek);
+  try {
+    return await crypto.subtle.importKey(
+      "raw",
+      rawDek.buffer as ArrayBuffer,
+      { name: "AES-GCM" },
+      false,
+      ["encrypt", "decrypt"],
+    );
+  } finally {
+    rawDek.fill(0);
+  }
 };
 
 const decryptData = async (data: EncryptedData, dek?: CryptoKey | undefined): Promise<string> => {
@@ -340,6 +352,96 @@ const cryptoService = {
       vault: await encryptData(JSON.stringify(vault)),
       key_slots,
     };
+  },
+
+  async changeMasterPassword(
+    envelope: EncryptedVault,
+    currentPassword: string,
+    newPassword: string,
+    currentVault?: Vault,
+  ): Promise<EncryptedVault> {
+    if (envelope.cipher !== CIPHER) {
+      throw new Error(`Unsupported cipher: ${envelope.cipher}`);
+    }
+
+    const currentMasterSlot = envelope.key_slots.find(
+      (slot) => slot.type === KEY_ACCESS_METHODS.MASTER_PASSWORD,
+    );
+    if (!currentMasterSlot) {
+      throw new Error("Key access method not found in vault");
+    }
+    if (currentMasterSlot.kdf.name !== KDF_NAME) {
+      throw new Error(`Unsupported KDF: ${currentMasterSlot.kdf.name}`);
+    }
+
+    let rawDek: CryptoBytes;
+    try {
+      const currentSaltBytes = base64ToUint8Array(currentMasterSlot.kdf.salt);
+      const currentKek = await derive(
+        currentPassword,
+        currentSaltBytes,
+        currentMasterSlot.kdf,
+      );
+      rawDek = await unwrapRawDek(currentKek, currentMasterSlot.encrypted_dek);
+    } catch (e) {
+      throw new Error(
+        `Senha incorreta ou cofre corrompido. Detalhe: ${getErrorDetails(e)}`,
+        { cause: e },
+      );
+    }
+
+    const newSaltBytes = crypto.getRandomValues(createBytes(16));
+    try {
+      const newKdfConfig: KdfConfig = {
+        name: KDF_NAME,
+        salt: uint8ArrayToBase64(newSaltBytes),
+        parameters: KDFparams,
+      };
+
+      const newKek = await derive(newPassword, newSaltBytes, newKdfConfig);
+      const { cryptoDek, iv } = await encryptDek(newKek, rawDek);
+      const encryptedDekBytes = bytesFromBuffer(cryptoDek);
+
+      const newMasterSlot: KeyAccessMethod = {
+        type: KEY_ACCESS_METHODS.MASTER_PASSWORD,
+        kdf: newKdfConfig,
+        encrypted_dek: {
+          iv: uint8ArrayToBase64(iv),
+          tag: uint8ArrayToBase64(encryptedDekBytes.slice(-16)),
+          ciphertext: uint8ArrayToBase64(encryptedDekBytes.slice(0, -16)),
+        },
+      };
+      iv.fill(0);
+
+      const dekKey = await crypto.subtle.importKey(
+        "raw",
+        rawDek.buffer as ArrayBuffer,
+        { name: "AES-GCM" },
+        false,
+        ["encrypt", "decrypt"],
+      );
+
+      const vaultJson = currentVault
+        ? JSON.stringify(currentVault)
+        : await decrypt(dekKey, envelope.vault);
+
+      DEK = dekKey;
+      const updatedEncryptedVault = await encrypt(dekKey, vaultJson);
+
+      const otherKeySlots = envelope.key_slots.filter(
+        (slot) => slot.type !== KEY_ACCESS_METHODS.MASTER_PASSWORD,
+      );
+
+      return {
+        version: VERSION,
+        cipher: CIPHER,
+        vault: updatedEncryptedVault,
+        key_slots: [newMasterSlot, ...otherKeySlots],
+      };
+    } finally {
+      rawDek.fill(0);
+      newSaltBytes.fill(0);
+    }
   },
 
   async setupInitialVault(
@@ -694,5 +796,6 @@ const cryptoService = {
 
 };
 
+export { cryptoService };
 export type CryptoService = typeof cryptoService;
 expose(cryptoService);

@@ -28,7 +28,13 @@ vi.mock("@tauri-apps/plugin-store", () => ({
   },
 }));
 
-import { loadSettings, saveSettings } from "@/config/settingsStore";
+import {
+  loadPreferences,
+  loadSettings,
+  saveLanguageSetting,
+  saveSettings,
+  saveThemeSetting,
+} from "@/config/settingsStore";
 import {
   createSshDir,
   deleteSshEntry,
@@ -297,6 +303,26 @@ describe("SSH client and settings persistence flow", () => {
       parentPath: "//wsl.localhost/Ubuntu/home/elias",
       name: "cofre-novo",
       isDir: true,
+    });
+  });
+
+  it("persists theme and language preferences in settings.json independently of provider", async () => {
+    await saveThemeSetting("light");
+    await saveLanguageSetting("en-US");
+
+    await expect(loadPreferences()).resolves.toEqual({
+      theme: "light",
+      language: "en-US",
+    });
+    await expect(loadSettings()).resolves.toBeNull();
+
+    await saveSettings("local", "C:\\Vaults", null);
+    await expect(loadSettings()).resolves.toEqual({
+      provider: "local",
+      vaultPath: "C:\\Vaults",
+      config: undefined,
+      theme: "light",
+      language: "en-US",
     });
   });
 });
