@@ -51,6 +51,7 @@ export const Home = () => {
 
   const inputRef = useRef<HTMLInputElement>(null);
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [isRecoveryScreen, setIsRecoveryScreen] = useState(false);
   const [recoveryInput, setRecoveryInput] = useState("");
   const [currentStep, setCurrentStep] = useState(0);
@@ -66,6 +67,7 @@ export const Home = () => {
     (i18n.resolvedLanguage ?? i18n.language).startsWith("en") ? "en-US" : "pt-BR",
   );
   const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [isNewPasswordScreen, setIsNewPasswordScreen] = useState(false);
   const [recoveryVault, setRecoveryVault] = useState<Vault | null>(null);
 
@@ -209,6 +211,7 @@ export const Home = () => {
 
       setRecoveryVault(oldVault);
       setNewPassword("");
+      setConfirmNewPassword("");
       setIsNewPasswordScreen(true);
     } catch (error) {
       logger.error("Erro ao descriptografar a frase de recupera??o", error);
@@ -225,6 +228,10 @@ export const Home = () => {
   const handleCompleteRecovery = async () => {
     if (!newPassword.trim()) {
       setErrorContent(t("home.enterMasterPassword"));
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setErrorContent(t("home.passwordsDoNotMatch"));
       return;
     }
     if (!recoveryVault) return;
@@ -253,6 +260,7 @@ export const Home = () => {
       setIsRecoveryScreen(false);
       setRecoveryVault(null);
       setNewPassword("");
+      setConfirmNewPassword("");
     } catch (error) {
       logger.error("Erro ao atualizar o acesso ao cofre", error);
       setErrorContent(
@@ -468,28 +476,39 @@ export const Home = () => {
         )}
         {currentStep === 2 && (!isLoading || isRecoveryScreen) && (
           <Step key="step2" direction={direction}>
-            <div className="flex w-[min(384px,calc(100vw-32px))] flex-col items-center gap-4">
+            <div className="flex w-[min(384px,calc(100vw-32px))] items-center flex-col gap-4">
               {!isRecoveryScreen && isFirstUse && (
-                <div className="mb-2 flex w-full max-w-[384px] items-start gap-2 border border-line-strong border-l-4 border-l-warning bg-surface p-3 text-sm text-primary animate-slide-down">
-                  <AlertCircle className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
-                  <div className="flex-1">
-                    <p className="font-semibold text-primary">{t("home.firstPasswordWarning")}</p>
-                    <p className="text-secondary">{t("home.firstPasswordHint")}</p>
-                  </div>
-                </div>
+                <h2 className="text-xl self-start font-bold">{t("home.createVault")}</h2>
               )}
-              <div className="flex w-full flex-col items-start">
-                <p className="mb-1.5 text-sm font-bold">{t("home.masterPassword")}</p>
-                <Input
-                  autoFocus={true}
-                  isPasswordIcon={true}
-                  value={password}
-                  onChange={(val) => {
-                    setPassword(val);
-                    if (errorContent) setErrorContent(null);
-                  }}
-                  errorContent={errorContent}
-                />
+              <div className="flex w-full flex-col gap-3">
+                <div className="w-full">
+                  <p className="text-sm font-bold mb-[-1px]">{t("home.masterPassword")}</p>
+                  <Input
+                    autoFocus={true}
+                    isPasswordIcon={true}
+                    value={password}
+                    onChange={(val) => {
+                      setPassword(val);
+                      if (errorContent) setErrorContent(null);
+                    }}
+                    errorContent={errorContent}
+                  />
+                </div>
+                {isFirstUse && (
+                  <div className="w-full">
+                    <p className="text-sm font-bold mb-[-1px]">{t("home.confirmPassword")}</p>
+                    <Input
+                      isPasswordIcon={true}
+                      value={confirmPassword}
+
+                      onChange={(val) => {
+                        setConfirmPassword(val);
+                        if (errorContent) setErrorContent(null);
+                      }}
+                      errorContent={(isFirstUse && confirmPassword.trim() !== "") && password !== confirmPassword ? t("home.passwordsDoNotMatch") : null}
+                    />
+                  </div>
+                )}
               </div>
               {!isFirstUse && (
                 <button
@@ -506,6 +525,7 @@ export const Home = () => {
                 <GrayButton text={t("home.previous")} onClick={prevStep} />
                 <BlueButton
                   text={t("home.finish")}
+                  disabled={password.trim() === "" || (isFirstUse && confirmPassword.trim() === "") || (isFirstUse && password !== confirmPassword)}
                   onClick={async () => {
                     setIsLoading(true);
                     await handleConcluir();
@@ -623,27 +643,47 @@ export const Home = () => {
             <p className="mt-1 text-sm text-secondary">
               {t("home.newRecoveryPasswordDescription")}
             </p>
-            <div className="mt-5">
-              <Input
-                iconTop={KeyRound}
-                topName={t("home.masterPassword")}
-                placeholder={t("home.masterPassword")}
-                value={newPassword}
-                onChange={setNewPassword}
-                isPasswordIcon
-                autoFocus
-              />
+            <div className="mt-5 flex w-full flex-col gap-3">
+              <div className="w-full">
+                <p className="text-sm font-bold mb-[-1px]">{t("home.masterPassword")}</p>
+                <Input
+                  autoFocus={true}
+                  isPasswordIcon={true}
+                  value={newPassword}
+                  onChange={(val) => {
+                    setNewPassword(val);
+                    if (errorContent) setErrorContent(null);
+                  }}
+                  errorContent={!isLoading ? errorContent : null}
+                />
+              </div>
+              <div className="w-full">
+                <p className="text-sm font-bold mb-[-1px]">{t("home.confirmPassword")}</p>
+                <Input
+                  isPasswordIcon={true}
+                  value={confirmNewPassword}
+                  onChange={(val) => {
+                    setConfirmNewPassword(val);
+                    if (errorContent) setErrorContent(null);
+                  }}
+                  errorContent={
+                    confirmNewPassword.trim() !== "" && newPassword !== confirmNewPassword
+                      ? t("home.passwordsDoNotMatch")
+                      : null
+                  }
+                />
+              </div>
             </div>
-            {errorContent && !isLoading && (
-              <p role="alert" className="mt-3 text-sm text-danger">
-                {errorContent}
-              </p>
-            )}
             <div className="mt-5 flex justify-end">
               <BlueButton
                 text={t("home.saveNewRecoveryPassword")}
                 onClick={() => void handleCompleteRecovery()}
-                disabled={!newPassword.trim() || isLoading}
+                disabled={
+                  newPassword.trim() === "" ||
+                  confirmNewPassword.trim() === "" ||
+                  newPassword !== confirmNewPassword ||
+                  isLoading
+                }
                 className="w-full px-4 py-2.5 sm:w-fit"
               />
             </div>

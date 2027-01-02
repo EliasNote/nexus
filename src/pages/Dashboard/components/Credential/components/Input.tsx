@@ -51,10 +51,6 @@ export const Input = ({
     }
   }, [autoFocus, disabled]);
 
-  useEffect(() => {
-    if (errorContent && !disabled) inputRef.current?.focus();
-  }, [errorContent, disabled]);
-
   const handleCopy = async (value: string) => {
     await copyToClipboard(value);
     setCopied(true);
