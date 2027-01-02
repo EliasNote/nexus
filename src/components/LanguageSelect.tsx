@@ -13,6 +13,9 @@ export function LanguageSelect({ setLanguage }: { setLanguage?: (language: strin
     <div className="relative flex flex-col items-center justify-center gap-1 w-23 text-sm">
       <button
         type="button"
+        aria-label={t("language.label")}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
         onClick={() => {
           setIsOpen(!isOpen);
         }}
@@ -27,10 +30,16 @@ export function LanguageSelect({ setLanguage }: { setLanguage?: (language: strin
         </motion.span>
       </button>
       {isOpen && (
-        <div className="absolute left-0 top-full z-10 mt-1 flex w-full flex-col items-center justify-center border border-line-strong bg-surface text-primary">
+        <div
+          role="listbox"
+          aria-label={t("language.label")}
+          className="absolute left-0 top-full z-10 mt-1 flex w-full flex-col items-center justify-center border border-line-strong bg-surface text-primary"
+        >
           {supportedLanguages.map((value) => (
             <div
               key={value}
+              role="option"
+              aria-selected={value === language}
               className="cursor-pointer hover:bg-surface-hover w-full py-2 flex justify-center items-center"
               onClick={() => {
                 void i18n.changeLanguage(value);
@@ -46,27 +55,3 @@ export function LanguageSelect({ setLanguage }: { setLanguage?: (language: strin
     </div>
   );
 }
-
-// {supportedLanguages.map((value) => (
-//   <option value={value} key={value} className=" w-full">
-//     {t(value === "pt-BR" ? "language.portuguese" : "language.english")}
-//   </option>
-// ))}
-
-
-{/* <select
-  aria-label={t("language.label")}
-  value={language}
-  onChange={(event) => {
-    const nextLanguage = supportedLanguages.find(
-      (supportedLanguage) => supportedLanguage === event.target.value,
-    );
-    if (nextLanguage) {
-      void i18n.changeLanguage(nextLanguage);
-      setLanguage?.(nextLanguage);
-    }
-  }}
-  className="appearance-none outline-none"
->
-  
-</select> */}

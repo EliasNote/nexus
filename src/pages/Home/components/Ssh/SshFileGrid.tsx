@@ -217,6 +217,12 @@ export function SshFileGrid({
     [onDoubleClick, onKeyDown, onSelect, selectedEntry, sortedEntries],
   );
 
+  const backgroundMenuActions = useMemo<SshFileAction[]>(() => {
+    const canShowNewFolder =
+      !contextMenuActions || contextMenuActions.includes("new_folder");
+    return canShowNewFolder ? ["new_folder", "refresh"] : ["refresh"];
+  }, [contextMenuActions]);
+
   if (isLoading && sortedEntries.length === 0) {
     return (
       <div
@@ -245,12 +251,6 @@ export function SshFileGrid({
       </div>
     );
   }
-
-  const backgroundMenuActions = useMemo<SshFileAction[]>(() => {
-    const canShowNewFolder =
-      !contextMenuActions || contextMenuActions.includes("new_folder");
-    return canShowNewFolder ? ["new_folder", "refresh"] : ["refresh"];
-  }, [contextMenuActions]);
 
   return (
     <SshContextMenu
